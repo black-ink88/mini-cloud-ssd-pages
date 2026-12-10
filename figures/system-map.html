@@ -8,151 +8,135 @@
 :root { color-scheme: light dark; }
 body { margin: 0; background: var(--background, Canvas); }
 #mini-system-map {
-  --map-ink: var(--foreground, light-dark(#172d26,#edf5ee));
-  --map-line: color-mix(in srgb,var(--map-ink) 27%,transparent);
-  --map-fill: color-mix(in srgb,var(--map-ink) 5%,transparent);
-  --map-control: light-dark(#215795,#9ecbff);
-  --map-block: light-dark(#17684c,#a0e3c0);
-  --map-object: light-dark(#765019,#ffda92);
-  --map-watch: light-dark(#674585,#dfbaff);
-  --map-route: var(--map-control);
-  max-width: 55rem;
-  padding: 12px;
-  margin: 0 auto;
-  color: var(--map-ink);
-  font: 14px/1.45 system-ui,sans-serif;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
+  --ink: var(--foreground, light-dark(#172b23,#eff9ef));
+  --note: light-dark(#42574d,#b5cbbd);
+  --green: light-dark(#075b46,#a3e5bd);
+  --paper: light-dark(#f0f5ed,#1a2b23);
+  --edge: light-dark(#c1d3c7,#496458);
+  --req: light-dark(#63507e,#dcc5f7);
+  --req-paper: light-dark(#f4effa,#292438);
+  --wire: light-dark(#376959,#9cc8b5);
+  color: var(--ink); max-width: 70rem; margin: 0 auto;
+  padding: clamp(12px, 3vw, 32px); font: 1rem/1.52 system-ui,sans-serif;
+  word-break: keep-all; overflow-wrap: anywhere;
 }
 #mini-system-map *, #mini-system-map *::before, #mini-system-map *::after { box-sizing: border-box; }
-#mini-system-map :where(h1,h2,h3,p,ol,ul) { margin: 0; }
-#mini-system-map h1 { font-size: 1.35rem; line-height: 1.2; }
-#mini-system-map h2 { font-size: 1rem; }
-#mini-system-map h3 { font-size: .9rem; }
-#mini-system-map .subtitle { margin-block: 4px 12px; font-size: .87rem; }
-#mini-system-map .rack { padding: 8px; border-inline: 3px solid var(--map-line); border-block: 1px solid var(--map-line); border-radius: 6px; }
-#mini-system-map .compute, #mini-system-map .storage { display: grid; gap: 6px; }
+#mini-system-map :where(h2,h3,p,ol,ul,figure,dl,dd) { margin: 0; }
+#mini-system-map h2 { font-size: clamp(1.45rem,4vw,2.05rem); line-height: 1.22; letter-spacing: -.035em; }
+#mini-system-map h3 { font-size: 1rem; line-height: 1.38; }
+#mini-system-map .intro { margin-top: 5px; color: var(--note); }
+#mini-system-map .steps { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1.1fr) auto minmax(0,1.05fr) auto minmax(0,.98fr); list-style: none; padding: 0; margin: 16px 0 0; align-items: start; }
+#mini-system-map .step { border-block-start: 3px solid var(--green); padding: 9px 4px 5px 0; }
+#mini-system-map .step > span { display: block; color: var(--green); font: 650 .76rem/1.45 ui-monospace, monospace; margin-bottom: 4px; }
+#mini-system-map .step p { margin-top: 4px; font-size: .88rem; color: var(--note); }
+#mini-system-map .arrow { color: var(--green); font-weight: 760; }
+#mini-system-map .steps .arrow { display: grid; justify-items: center; margin-top: 11px; padding-inline: 6px; }
+#mini-system-map .steps .arrow b { font-size: .75rem; font-weight: 700; white-space: nowrap; }
+#mini-system-map .down { display: none; }
+#mini-system-map .pull { display: grid; grid-template-columns: 1fr 1fr; margin: 11px 0 0; padding: 9px 11px; gap: 8px 14px; list-style: none; background: var(--req-paper); color: var(--req); border-inline-start: 3px solid var(--req); font-size: .86rem; }
+#mini-system-map .pull b { display: inline; }
+#mini-system-map .records { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+#mini-system-map .records section { border-top: 1px solid var(--edge); padding-top: 7px; }
+#mini-system-map .records p { margin-top: 3px; font-size: .87rem; color: var(--note); }
+#mini-system-map .example { margin-top: 12px; padding: 9px 11px; border-inline-start: 3px solid var(--green); background: var(--paper); font-size: .89rem; }
+#mini-system-map .time-compare { display: grid; grid-template-columns: minmax(max-content, .42fr) minmax(0,1fr); column-gap: 9px; align-items: center; margin-top: 7px; }
+#mini-system-map .time-compare .label { padding-block: 3px; font-size: .81rem; }
+#mini-system-map .time-compare .track { position: relative; display: grid; grid-template-columns: minmax(0,.21fr) minmax(0,1fr); align-items: center; min-height: 30px; padding-block: 3px; }
+#mini-system-map .time-compare .track::before { content: ""; position:absolute; inset-inline:0; top:50%; border-top: 1px solid var(--wire); }
+#mini-system-map .time-compare .track::after { content: ""; position:absolute; left:17.35%; top:0; bottom:0; border-left: 2px dotted var(--wire); }
+#mini-system-map .time-compare .event { position: relative; z-index: 1; grid-column: 2; justify-self: start; background: var(--paper); padding-inline: 4px; color: var(--green); font-size: .81rem; }
+#mini-system-map .example > p { margin-top: 6px; }
+#mini-system-map .plan { color: var(--note); margin-top: 7px; font-size: .78rem; }
+#mini-system-map .topology { margin-top: 25px; padding-top: 16px; border-top: 1px solid var(--edge); }
+#mini-system-map .rack { margin-top: 13px; padding: 10px; border: 1px solid var(--edge); border-inline-width: 4px; border-radius: 5px; }
+#mini-system-map .compute, #mini-system-map .storage { display: grid; gap: 0 8px; }
 #mini-system-map .compute { grid-template-columns: repeat(2,minmax(0,1fr)); }
 #mini-system-map .storage { grid-template-columns: repeat(3,minmax(0,1fr)); }
-#mini-system-map .host { min-width: 0; padding: 7px 8px; border: 1px solid var(--map-line); border-radius: 4px; background: var(--map-fill); }
-#mini-system-map .host h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 6px; margin-bottom: 3px; }
-#mini-system-map .host h3 b { font-family: ui-monospace,monospace; }
-#mini-system-map .host p { font-size: .81rem; }
-#mini-system-map .host p + p { margin-top: 4px; }
-#mini-system-map .switch { position: relative; display: flex; align-items: center; gap: 8px; margin-block: 9px; padding: 4px 7px; border: 1px solid var(--map-line); background: var(--map-fill); font-size: .8rem; }
-#mini-system-map .ports { flex: 1; align-self: stretch; min-width: 15px; max-width: 48px; background: repeating-linear-gradient(90deg,var(--map-line) 0 3px,transparent 3px 7px) left center/100% 6px no-repeat; }
-#mini-system-map .ceph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 4px; }
-#mini-system-map .ceph p { font-size: .75rem; }
-#mini-system-map .modes { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 13px 8px; }
-#mini-system-map button { padding: 4px 8px; border: 1px solid var(--map-line); border-radius: 4px; color: var(--map-ink); background: transparent; font: 600 .82rem/1.2 system-ui,sans-serif; min-height: 44px; }
-#mini-system-map button[aria-pressed="true"] { border-color: var(--map-route); color: var(--map-route); background: color-mix(in srgb,var(--map-route) 8%,transparent); }
-#mini-system-map [hidden] { display: none !important; }
-#mini-system-map .flow { padding: 8px 0 0; border-top: 2px solid var(--map-route); }
-#mini-system-map .flow p { margin-top: 4px; font-size: .84rem; }
-#mini-system-map .flow .lane { font-size: .88rem; }
-#mini-system-map .arrow { color: var(--map-route); font-weight: 700; }
-#mini-system-map .legend { padding-top: 8px; font-size: .75rem; }
-#mini-system-map[data-mode="block"] { --map-route: var(--map-block); }
-#mini-system-map[data-mode="object"] { --map-route: var(--map-object); }
-#mini-system-map[data-mode="watch"] { --map-route: var(--map-watch); }
-#mini-system-map[data-mode="control"] .control,
-#mini-system-map[data-mode="block"] .block,
-#mini-system-map[data-mode="object"] .object,
-#mini-system-map[data-mode="watch"] .watch { color: var(--map-route); background: color-mix(in srgb,var(--map-route) 9%,transparent); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-@media (max-width: 375px) {
-  #mini-system-map { padding: 8px; }
-  #mini-system-map .host { padding-inline: 5px; }
-  #mini-system-map .modes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+#mini-system-map .machine { position: relative; border: 1px solid var(--edge); border-top-width: 2px; padding: 6px 8px; background: var(--paper); }
+#mini-system-map .compute .machine::after, #mini-system-map .storage .machine::before { content: ""; position: absolute; width: 1px; height: 8px; background: var(--wire); inset-inline-start: 50%; }
+#mini-system-map .compute .machine::after { inset-block-start: calc(100% + 1px); }
+#mini-system-map .storage .machine::before { inset-block-end: calc(100% + 1px); }
+#mini-system-map .machine .id { display: inline-block; margin-inline-end: 6px; color: var(--green); font: 720 .9em ui-monospace,monospace; }
+#mini-system-map .machine p { margin-top: 3px; font-size: .85rem; }
+#mini-system-map .switch { padding: 5px 7px; margin-block: 8px; text-align: center; background: var(--green); color: light-dark(#fff,#102c22); font-size: .87rem; }
+#mini-system-map .cluster { text-align: center; margin-top: 7px; color: var(--note); font-size: .81rem; }
+#mini-system-map .paths { margin-top: 11px; }
+#mini-system-map .paths div { display: grid; grid-template-columns: 7rem 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--edge); }
+#mini-system-map .paths dt { color: var(--green); font-size: .89rem; font-weight: 720; }
+#mini-system-map .paths dd { font-size: .89rem; }
+@media (max-width: 720px) {
+  #mini-system-map .steps { grid-template-columns: 1fr; margin-top: 11px; }
+  #mini-system-map .step { border-block-start: 0; border-inline-start: 3px solid var(--green); padding: 1px 0 2px 9px; }
+  #mini-system-map .step > span { margin-bottom: 1px; }
+  #mini-system-map .steps .arrow { display: flex; align-items: center; gap: 5px; margin: 1px 0 1px 9px; padding: 0; line-height: 1.45; }
+  #mini-system-map .down { display: inline; }
+  #mini-system-map .across { display: none; }
+  #mini-system-map .pull, #mini-system-map .records { grid-template-columns: 1fr; }
+}
+@media (max-width: 388px) {
+  #mini-system-map .paths div { grid-template-columns: 1fr; gap: 2px; }
+  #mini-system-map .machine { padding-inline: 5px; }
+  #mini-system-map .compute, #mini-system-map .storage { column-gap: 5px; }
+  #mini-system-map .machine .id { display: block; }
+  #mini-system-map .rack { padding-inline: 6px; }
 }
 </style>
 </head>
 <body>
-<main id="mini-system-map" data-mode="control" lang="ko">
-  <h1>Mini Cloud 전체 아키텍처</h1>
-  <p class="subtitle">물리 서버 5대 · 단일 랙 · 구축 전 설계</p>
-  <section class="rack" aria-label="랙 안의 서버와 스위치">
-    <div class="compute">
-      <section class="host" aria-labelledby="map-s01">
-        <h3 id="map-s01"><b>S01</b> Controller + Compute</h3>
-        <p><span class="control">OpenStack 제어 · Nova · Cinder</span><br>KVM/QEMU</p>
-        <p><span class="watch">Prometheus · Grafana</span></p>
-      </section>
-      <section class="host" aria-labelledby="map-s02">
-        <h3 id="map-s02"><b>S02</b> Compute</h3>
-        <p><span class="control">Nova Compute</span> · <span class="block">KVM/QEMU</span></p>
-        <p><span class="block">측정 VM · fio</span> / <span class="object">S3 클라이언트 · Warp</span></p>
-      </section>
+<main id="mini-system-map" lang="ko">
+  <figure aria-labelledby="micro-monitor-head">
+    <h2 id="micro-monitor-head">시험에서 Grafana까지</h2>
+    <p class="intro">시험이 시스템에 부하를 만들면, Grafana에서 그 시간대의 CPU·네트워크·스토리지 지표를 비교한다.</p>
+    <ol class="steps" aria-label="시험 부하가 대시보드에 나타나는 과정">
+      <li class="step"><span>S02 · 시험 실행</span><h3>SSD에 부하를 준다</h3><p>VM의 fio, 호스트의 rbd bench 또는 S3 Warp가 요청을 보낸다.</p></li>
+      <li class="arrow" aria-hidden="true"><span class="across">→</span><span class="down">↓</span><b>시험 부하</b></li>
+      <li class="step"><span>각 호스트와 Ceph</span><h3>활동을 지표로 내놓는다</h3><p>Node Exporter는 호스트의 CPU·네트워크를, Ceph의 지표 제공 지점은 OSD 등 저장소 상태를 노출한다.</p></li>
+      <li class="arrow" aria-hidden="true"><span class="across">→</span><span class="down">↓</span><b>지표 응답</b></li>
+      <li class="step"><span>S01 · Prometheus</span><h3>지표를 가져와 저장한다</h3><p>주기적으로 수집 대상에 요청을 보내 응답값을 시간별로 저장한다.</p></li>
+      <li class="arrow" aria-hidden="true"><span class="across">→</span><span class="down">↓</span><b>조회 응답</b></li>
+      <li class="step"><span>S01 · Grafana</span><h3>지표를 조회해 그린다</h3><p>Prometheus에서 선택한 시간대의 값을 읽어 그래프로 표시한다.</p></li>
+    </ol>
+    <ul class="pull" aria-label="위 흐름과 반대로 향하는 조회 요청">
+      <li><b>수집 요청</b> · 지표 제공 지점 ← Prometheus</li>
+      <li><b>조회 요청</b> · Prometheus ← Grafana</li>
+    </ul>
+    <div class="records">
+      <section><h3>시험 도구의 결과 파일</h3><p>fio·rbd bench·Warp가 낸 처리량과 지연시간은 시험 조건과 함께 별도로 저장한다.</p></section>
+      <section><h3>SSD 장치 직접 진단</h3><p>온도·누적 쓰기량·오류는 <code>nvme-cli</code>나 <code>smartctl</code>로 확인한다. 그래프에 넣으려면 지표 수집을 따로 구성한다.</p></section>
     </div>
-    <div class="switch"><span class="ports" aria-hidden="true"></span><b>ToR 스위치</b><span>랙의 물리 서버 5대 연결</span></div>
-    <div class="ceph"><h2>Ceph 저장 클러스터</h2><p>호스트별 복제본 1개씩 · 총 3개</p></div>
-    <div class="storage">
-      <section class="host" aria-labelledby="map-s03">
-        <h3 id="map-s03"><b>S03</b> Storage</h3>
-        <p>MON · MGR<br><span class="block object">OSD + SSD</span><br><span class="object">RGW · S3 접수</span></p>
-      </section>
-      <section class="host" aria-labelledby="map-s04">
-        <h3 id="map-s04"><b>S04</b> Storage</h3>
-        <p>MON · MGR<br><span class="block object">OSD + SSD</span></p>
-      </section>
-      <section class="host" aria-labelledby="map-s05">
-        <h3 id="map-s05"><b>S05</b> Storage</h3>
-        <p>MON<br><span class="block object">OSD + SSD</span></p>
-      </section>
+    <div class="example">
+      <h3>가상 예시 · 두 기록을 10:15에 맞춰 보기</h3>
+      <div class="time-compare" aria-label="같은 시각을 기준으로 시험 결과와 Grafana 지표를 대조">
+        <strong class="label">시험 결과 파일</strong><span class="track"><b class="event">10:15 · 처리량 하락</b></span>
+        <strong class="label">Grafana 그래프</strong><span class="track"><b class="event">10:15 · 지표 확인</b></span>
+      </div>
+      <p>이 시각의 S02 CPU·네트워크와 Ceph OSD 지표를 함께 본다. 같은 시각의 변화는 원인을 좁히는 단서다.</p>
     </div>
-  </section>
+    <p class="plan">관측 설계안 · exporter 배치와 수집 지표는 구축할 때 확정한다.</p>
+  </figure>
 
-  <div class="modes" role="group" aria-label="그림에서 볼 경로" hidden>
-    <button type="button" data-route="control" aria-pressed="true" aria-controls="map-control">제어 요청</button>
-    <button type="button" data-route="block" aria-pressed="false" aria-controls="map-block">블록 I/O</button>
-    <button type="button" data-route="object" aria-pressed="false" aria-controls="map-object">객체 I/O</button>
-    <button type="button" data-route="watch" aria-pressed="false" aria-controls="map-watch">관측</button>
-  </div>
-
-  <div aria-live="polite">
-    <section class="flow" id="map-control" data-flow="control">
-      <h2>제어 요청 · VM과 시험 볼륨 준비</h2>
-      <p class="lane"><b>사용자</b> <span class="arrow">→</span> <b>S01 OpenStack API</b></p>
-      <p>Nova가 S02에서 VM을 실행한다. Cinder가 Ceph에 RBD 시험 볼륨을 만들고 Nova와 함께 VM에 연결한다.</p>
-    </section>
-    <section class="flow" id="map-block" data-flow="block">
-      <h2>블록 I/O · 연결된 시험 볼륨 읽기·쓰기</h2>
-      <p class="lane"><b>S02 VM의 fio</b> <span class="arrow">→</span> <b>S02 QEMU·librbd</b> <span class="arrow">→</span> <b>Ceph OSD·SSD</b></p>
-      <p>이 경로는 Cinder가 연결해 둔 RBD 볼륨을 사용한다. VM의 부팅 디스크는 S02의 로컬 저장소에 있다.</p>
-    </section>
-    <section class="flow" id="map-object" data-flow="object">
-      <h2>객체 I/O · S3 PUT·GET</h2>
-      <p class="lane"><b>S02 S3 클라이언트</b> <span class="arrow">→</span> <b>S03 RGW</b> <span class="arrow">→</span> <b>Ceph OSD·SSD</b></p>
-      <p>RGW가 버킷과 키로 지정한 객체 요청을 받아 Ceph에 쓰거나 읽는다.</p>
-    </section>
-    <section class="flow" id="map-watch" data-flow="watch">
-      <h2>관측 · 지표 수집과 조회 설계안</h2>
-      <p class="lane"><b>S01 Grafana</b> <span class="arrow">→</span> <b>S01 Prometheus</b> <span class="arrow">→</span> <b>호스트 지표 수집기(exporter) · Ceph 지표 엔드포인트</b></p>
-      <p>Grafana는 Prometheus를 조회한다. Prometheus가 대상에 주기적으로 요청을 보내 지표를 가져온다. SSD 온도·누적 쓰기량·오류는 저장 서버에서 <code>nvme-cli</code>나 <code>smartctl</code>로 직접 확인한다.</p>
-    </section>
-  </div>
-  <p class="legend"><b>범례</b> · 화살표는 요청 방향을 뜻한다. ToR는 물리 연결을 나타낸다.</p>
+  <figure class="topology" aria-labelledby="micro-rack-head">
+    <h2 id="micro-rack-head">랙 안의 서버와 저장 경로</h2>
+    <div class="rack">
+      <div class="compute">
+        <section class="machine"><h3><b class="id">S01</b>제어·컴퓨트</h3><p>OpenStack · Nova · Cinder<br>KVM/QEMU · Prometheus · Grafana</p></section>
+        <section class="machine"><h3><b class="id">S02</b>시험용 컴퓨트</h3><p>Nova Compute · KVM/QEMU<br>측정 VM · RBD·S3 클라이언트</p></section>
+      </div>
+      <p class="switch"><b>ToR 스위치</b> · 물리 서버 다섯 대 연결</p>
+      <div class="storage">
+        <section class="machine"><h3><b class="id">S03</b>저장</h3><p>MON · MGR<br>OSD와 SSD<br><strong>RGW · S3 접수</strong></p></section>
+        <section class="machine"><h3><b class="id">S04</b>저장</h3><p>MON · MGR<br>OSD와 SSD</p></section>
+        <section class="machine"><h3><b class="id">S05</b>저장</h3><p>MON<br>OSD와 SSD</p></section>
+      </div>
+      <p class="cluster">Ceph는 정상 상태에서 같은 데이터 조각을 세 저장 호스트에 하나씩 둔다.</p>
+    </div>
+    <dl class="paths" aria-label="제어 요청과 데이터 요청의 경로">
+      <div><dt>제어 요청</dt><dd>사용자 <span class="arrow">→</span> S01 OpenStack. Nova가 S02에서 VM을 실행하고, Cinder가 Ceph에 시험 볼륨을 만들어 Nova와 연결한다.</dd></div>
+      <div><dt>블록 읽기·쓰기</dt><dd>S02 VM의 fio <span class="arrow">→</span> S02 QEMU·librbd <span class="arrow">→</span> Ceph OSD와 SSD. <strong>VM 부팅은 S02 로컬 디스크</strong>에서 한다.</dd></div>
+      <div><dt>RBD 직접 시험</dt><dd>S02 호스트의 rbd bench <span class="arrow">→</span> Ceph OSD와 SSD.</dd></div>
+      <div><dt>S3 객체 요청</dt><dd>S02 S3 클라이언트 <span class="arrow">→</span> S03 RGW <span class="arrow">→</span> Ceph OSD와 SSD.</dd></div>
+    </dl>
+  </figure>
 </main>
-<script>
-(() => {
-  const map = document.getElementById("mini-system-map");
-  const modes = map.querySelector(".modes");
-  const controls = [...modes.querySelectorAll("[data-route]")];
-  const panels = [...map.querySelectorAll("[data-flow]")];
-
-  function select(route) {
-    map.dataset.mode = route;
-    for (const control of controls) {
-      control.setAttribute("aria-pressed", String(control.dataset.route === route));
-    }
-    for (const panel of panels) panel.hidden = panel.dataset.flow !== route;
-  }
-
-  for (const control of controls) {
-    control.addEventListener("click", () => select(control.dataset.route));
-  }
-  select("control");
-  modes.hidden = false;
-})();
-</script>
 </body>
 </html>

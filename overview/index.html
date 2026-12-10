@@ -43,7 +43,7 @@
 <tr><td>S04</td><td>Storage</td><td>Ceph MON, MGR, OSD</td></tr>
 <tr><td>S05</td><td>Storage</td><td>Ceph MON, OSD</td></tr></tbody></table></div>
 <p>세 저장 호스트에 복제본을 나누어 둔다. 시스템 디스크와 시험 SSD를 물리적으로 구분한다. S02 VM의 부팅 디스크와 Glance 이미지는 로컬 저장소를 쓰고, Cinder 시험 볼륨만 Ceph RBD를 사용한다.</p>
-<figure class="article-figure"><iframe src="../figures/data-path.html" title="VM과 S3 저장 경로 재생"></iframe><figcaption>VM과 S3 저장 경로 재생 <a href="../figures/data-path.html">크게 보기</a></figcaption></figure>
+<figure class="article-figure"><iframe src="../figures/data-path.html?v=journey-2" title="SSD 시험 요청과 Grafana 관측 경로"></iframe><figcaption>SSD 시험 요청과 Grafana 관측 경로 <a href="../figures/data-path.html?v=journey-2">크게 보기</a></figcaption></figure>
 <h2 id="stack">기술 스택</h2>
 <div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">계층</th><th scope="col">설계 기준</th><th scope="col">쓰임</th></tr></thead><tbody><tr><td>운영체제</td><td>Ubuntu Server 24.04 LTS 계열</td><td>물리 서버 운영</td></tr>
 <tr><td>클라우드·가상화</td><td>OpenStack · KVM/QEMU</td><td>VM, 가상 네트워크, 볼륨 연결</td></tr>
