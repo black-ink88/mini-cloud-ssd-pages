@@ -12,4 +12,6 @@ OpenStack VM의 블록 볼륨과 S3 객체가 같은 Ceph 저장소를 사용하
 
 실제 장비가 준비되면 **Ubuntu에서 KVM과 NIC 확인 → OpenStack VM 부팅과 게스트 SSH → Cinder 시험 볼륨 연결과 게스트 fio** 순서로 먼저 재현한다. 5대 랙에서는 Ceph 편입 전에 Bare Metal 기준값을 확보한 뒤 RBD·VM Block·S3를 시험한다. [GitHub Pages 홈](https://black-ink88.github.io/mini-cloud-ssd-pages/)
 
+GitHub Pages 홈은 `index.html`에서 관리한다. 이전 기획안, 기초 안내, 용어집, 구성도, 설계 결정 주소는 해당 주제의 최신 문서로 연결한다.
+
 이 저장소의 `main` 브랜치 루트가 GitHub Pages에 배포된다. 변경 검토와 게시 확인 방법은 [문서 갱신과 게시](RUNBOOK.md#문서-갱신과-게시)에 있다.

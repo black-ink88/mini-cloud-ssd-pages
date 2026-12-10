@@ -1,97 +1,27 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="sample.bin 한 개를 VM 디스크와 S3에 각각 저장하면서 서버의 역할, 데이터가 지나가는 길과 성능 지표를 읽어 본다.">
-<title>처음 읽는 Mini Cloud SSD 기술 설명서 | Mini Cloud</title>
-<link rel="stylesheet" href="../assets/site.css?v=nav-2">
-<script src="../assets/figures.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://black-ink88.github.io/mini-cloud-ssd-pages/ssd-validation/glossary/">
+  <link rel="stylesheet" href="../assets/site.css?v=pages-home">
+  <title>기술 용어집 | Mini Cloud</title>
+  <script src="../assets/redirect.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">본문으로 이동</a>
-<header class="header">
-  <div class="shell header-inner">
-    <a href="../" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
-    <nav class="nav" aria-label="글 탐색"><a href="../overview/">기획안</a> <a href="../guide/" aria-current="page">기초 안내</a> <a href="../glossary/">용어집</a> <a href="../architecture/">전체 구성도</a> <a href="../operations/">구축·운영</a> <a href="../decisions/">설계 결정</a> <a href="../measurements/">성능 기록</a></nav>
-  </div>
-</header>
-<main class="shell article" id="main">
-  <header class="article-head">
-    <p class="crumb"><a href="../">홈</a> <span aria-hidden="true">/</span> 기초 안내</p>
-    <h1>처음 읽는 Mini Cloud SSD 기술 설명서</h1>
-    <p class="lead">sample.bin 한 개를 VM 디스크와 S3에 각각 저장하면서 서버의 역할, 데이터가 지나가는 길과 성능 지표를 읽어 본다.</p>
-    <p><a href="../glossary/">기술 용어집</a> · <a href="../architecture/">전체 구성도</a></p>
-  </header>
-  <div class="article-layout">
-    <nav class="toc" aria-label="이 글의 목차"><strong>이 글의 내용</strong><ul><li><a href="#section-1">서버 5대는 각각 무슨 일을 할까</a></li>
-<li><a href="#section-2">같은 파일을 저장하는 두 가지 방법</a></li>
-<li><a href="#section-3">구성도 속 OpenStack과 Ceph 읽기</a></li>
-<li><a href="#section-4">SSD 하나를 왜 네 가지 경로로 시험할까</a></li>
-<li><a href="#section-5">결과표의 숫자는 어떻게 읽을까</a></li>
-<li><a href="#section-6">설치와 운영 회의에서 자주 나오는 말</a></li></ul></nav>
-    <article class="prose">
-<p>기획안에 나오는 <strong>“VM에 Cinder 볼륨을 연결해 fio로 측정한다”</strong>는 말은, 가상 컴퓨터에 시험용 디스크를 하나 붙이고 그 디스크에 데이터를 읽고 쓰면서 걸린 시간을 잰다는 뜻이다. 여기서 <strong>VM</strong>은 시험을 실행하는 컴퓨터, <strong>Cinder</strong>는 디스크 연결을 관리하는 서비스, <strong>fio</strong>는 시험 도구다. 데이터가 실제로 놓이는 곳은 랙 안의 SSD다.</p>
-<h2 id="section-1">서버 5대는 각각 무슨 일을 할까</h2>
-<p><strong>랙(Rack)</strong>은 서버를 꽂아 두는 장비 캐비닛이다. 우리 랙에는 물리 서버 5대가 있다. 구성도에서 <strong>노드(Node)</strong> 한 대는 물리 서버 한 대를 가리킨다. 여러 노드가 협력해 하나의 시스템처럼 동작하면 <strong>클러스터(Cluster)</strong>라고 부른다.</p>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">기획안의 위치</th><th scope="col">역할</th><th scope="col">시험 중 하는 일</th></tr></thead><tbody><tr><td>S01 · Controller + Compute</td><td>관리와 가상 컴퓨터 실행을 겸하는 서버</td><td>VM 생성과 볼륨 연결 요청을 조율한다. 관리 작업과 시험 부하가 섞이지 않게 측정 VM은 S02에 둔다.</td></tr>
-<tr><td>S02 · Compute</td><td>가상 컴퓨터를 실행하는 서버</td><td>이 서버 위의 VM에서 시험용 디스크를 읽고 쓴다. S3 시험 때는 요청을 보내는 쪽으로도 쓴다.</td></tr>
-<tr><td>S03~S05 · Storage</td><td>SSD를 장착한 저장 서버 3대</td><td>Ceph가 데이터를 나누어 저장하고 복제한다. S03에서는 S3 요청도 받는다.</td></tr></tbody></table></div>
-<p><strong>호스트(Host)</strong>는 VM을 실행하는 실제 서버이고 <strong>게스트(Guest)</strong>는 그 위에서 돌아가는 VM이다. S02 한 대와 S02 위의 VM 한 대는 서로 다른 두 측정 위치다. <a href="../overview/#topology">기획안의 서버 구성도</a></p>
-<figure class="article-figure"><iframe src="../figures/rack.html" title="랙의 물리 서버 5대"></iframe><figcaption>랙의 물리 서버 5대 <a href="../figures/rack.html">크게 보기</a></figcaption></figure>
-<h2 id="section-2">같은 파일을 저장하는 두 가지 방법</h2>
-<p>시험 파일 이름을 <code>sample.bin</code>이라고 해 보자. <strong>블록 스토리지(Block Storage)</strong>를 쓰면 VM에 연결된 디스크가 보인다. VM의 파일시스템이 파일을 디스크의 어느 위치에 쓸지 정한다. <strong>객체 스토리지(Object Storage)</strong>를 쓰면 프로그램이 이름과 데이터를 한 묶음인 객체로 만들어 저장소에 보낸다.</p>
-<figure class="article-figure"><iframe src="../figures/data-path.html?v=journey-2" title="SSD 시험 요청과 Grafana 관측 경로"></iframe><figcaption>SSD 시험 요청과 Grafana 관측 경로 <a href="../figures/data-path.html?v=journey-2">크게 보기</a></figcaption></figure>
-<h3>VM에 연결한 디스크에 쓸 때</h3>
-<ol><li>사용자가 OpenStack에 볼륨 생성을 요청한다. <strong>볼륨(Volume)</strong>은 VM에 디스크처럼 연결해 쓰는 저장 공간이다. <strong>Cinder</strong>가 Ceph에 볼륨을 만들고 <strong>Nova</strong>와 협력해 VM에 연결한다. 이처럼 자원을 준비하고 연결하는 일을 <strong>제어 경로(Control Plane)</strong>라고 한다.</li><li>VM 안에서 시험용 볼륨에 <code>sample.bin</code>을 저장한다. VM의 디스크 요청은 S02의 <strong>QEMU</strong>와 Ceph의 <strong>librbd</strong>를 통해 저장 서버로 간다. <strong>RBD</strong>는 Ceph의 저장 공간을 디스크처럼 읽고 쓰게 해 주는 기능이다. 이처럼 실제 데이터가 오가는 길이 <strong>데이터 경로(Data Path)</strong>다.</li><li>이 설계에서는 VM이 부팅되는 OS 디스크가 S02의 로컬 저장소에 있다. VM 안에서 시험할 때는 방금 연결한 <strong>시험용 볼륨</strong>을 선택해야 Ceph 쪽 SSD를 측정할 수 있다. <a href="https://docs.openstack.org/kolla-ansible/2026.1/reference/storage/external-ceph-guide.html">OpenStack과 외부 Ceph 연결</a></li></ol>
-<figure class="article-figure"><iframe src="../figures/disks.html" title="S02 VM의 부팅 디스크와 시험 볼륨"></iframe><figcaption>S02 VM의 부팅 디스크와 시험 볼륨 <a href="../figures/disks.html">크게 보기</a></figcaption></figure>
-<h3>S3에 객체로 올릴 때</h3>
-<ol><li>프로그램이 <code>ssd-test</code>라는 <strong>버킷(Bucket)</strong> 안에 <code>run01/sample.bin</code>이라는 <strong>키(Key)</strong>를 정한다. 버킷은 객체를 모아 두는 단위이고, 키는 그 안에서 객체를 찾는 이름이다.</li></ol>
-<figure class="article-figure"><iframe src="../figures/object.html" title="버킷과 키로 S3 객체 찾기"></iframe><figcaption>버킷과 키로 S3 객체 찾기 <a href="../figures/object.html">크게 보기</a></figcaption></figure>
-<ol start="2"><li>프로그램이 <strong>PUT</strong>으로 객체를 올리면 S03의 <strong>RGW(RADOS Gateway)</strong>가 요청을 받아 Ceph에 저장한다. <strong>S3 호환 API</strong>는 프로그램이 S3 방식으로 저장·조회 요청을 보내는 규칙이다. 이 구성에서 요청을 받는 곳은 우리 랙 안의 RGW다.</li><li>같은 버킷과 키로 <strong>GET</strong>을 보내 객체를 내려받는다. 내려받은 바이트가 원본과 같으면 이 경로에서 업로드와 다운로드가 제대로 동작한 것이다. <a href="https://docs.ceph.com/en/tentacle/architecture/">Ceph의 스토리지 구조</a></li></ol>
-<h2 id="section-3">구성도 속 OpenStack과 Ceph 읽기</h2>
-<p><strong>OpenStack</strong>은 사용자가 VM·네트워크·볼륨을 요청해 쓸 수 있게 관리하는 소프트웨어다. 이런 방식으로 컴퓨팅 자원을 제공하는 것을 <strong>IaaS(Infrastructure as a Service)</strong>라고 한다. <strong>Ceph</strong>는 여러 서버의 디스크를 묶어 데이터를 실제로 저장하는 소프트웨어다.</p>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">OpenStack 쪽 이름</th><th scope="col">어떤 일을 맡나</th></tr></thead><tbody><tr><td>Nova · Placement</td><td>Nova는 VM의 생성과 실행을 관리한다. Placement는 호스트별 CPU·메모리 등 자원과 할당 정보를 제공한다.</td></tr>
-<tr><td>KVM · QEMU · libvirt</td><td>KVM은 리눅스에서 CPU의 가상화 기능을 활용한다. QEMU는 VM이 사용할 가상 장치를 제공하고, libvirt는 VM 실행 환경을 관리한다.</td></tr>
-<tr><td>Glance · 이미지(Image)</td><td>새 VM을 시작할 때 쓸 운영체제 원본을 관리한다. 여기서 이미지는 부팅용 디스크 내용이다.</td></tr>
-<tr><td>Neutron · Keystone · Horizon</td><td>각각 가상 네트워크 관리, 사용자 인증, 웹 관리 화면을 담당한다.</td></tr>
-<tr><td>Cinder</td><td>VM에 붙였다 뗄 수 있는 볼륨을 만들고 연결 상태를 관리한다. 연결 뒤 파일을 읽고 쓸 때마다 Cinder를 거칠 필요는 없다.</td></tr></tbody></table></div>
-<p><a href="https://docs.openstack.org/install-guide/get-started-logical-architecture.html">OpenStack 서비스 구조</a></p>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">Ceph 쪽 이름</th><th scope="col">우리 랙에서는 무엇을 뜻하나</th></tr></thead><tbody><tr><td>RADOS · Pool</td><td>RADOS는 데이터를 여러 저장 서버에 분산하는 Ceph의 기반이다. 풀(Pool)은 그 위에서 데이터를 묶고 복제 등 저장 정책을 적용하는 단위다.</td></tr>
-<tr><td>RBD · RGW</td><td>RBD(RADOS Block Device)는 VM에 디스크 형태로, RGW는 프로그램에 S3 호환 객체 형태로 저장 기능을 제공한다.</td></tr>
-<tr><td>OSD · BlueStore</td><td>OSD(Object Storage Daemon)는 저장 장치의 데이터를 읽고 쓰고 복제하는 프로그램이다. BlueStore는 OSD가 데이터를 실제 장치에 기록할 때 쓰는 저장 방식이다.</td></tr>
-<tr><td>MON · MGR</td><td>MON(Monitor)은 어떤 노드와 OSD가 클러스터에 속하는지 등의 상태 정보를 유지한다. MGR(Manager)은 지표 수집과 관리 기능을 맡는다.</td></tr>
-<tr><td>Replica 3 · failure domain</td><td>복제본을 원본 포함 총 3개 둔다는 뜻이다. 분산 기준을 호스트로 정하면 S03·04·05에 서로 다른 사본이 놓인다. 한 대를 잃으면 세 번째 호스트가 돌아오거나 교체돼야 다시 3개를 서로 다른 호스트에 둘 수 있다.</td></tr></tbody></table></div>
-<figure class="article-figure"><iframe src="../figures/replica.html" title="Ceph 사본 3개의 배치와 서버 장애"></iframe><figcaption>Ceph 사본 3개의 배치와 서버 장애 <a href="../figures/replica.html">크게 보기</a></figcaption></figure>
-<p><strong>복제와 백업의 차이.</strong> 복제는 한 장비가 멈춰도 다른 사본을 사용할 수 있게 한다. 사용자가 객체를 삭제하면 삭제 작업도 클러스터에 반영된다. 과거 시점의 파일을 꺼낼 수 있는지는 별도의 백업이나 버전 보존 정책에 달려 있다. <a href="https://docs.ceph.com/en/tentacle/architecture/">Ceph 아키텍처</a></p>
-<h2 id="section-4">SSD 하나를 왜 네 가지 경로로 시험할까</h2>
-<p><strong>DUT(Device Under Test)</strong>는 시험 대상 장치다. 이번에는 SSD가 DUT다. <strong>I/O(Input/Output)</strong>는 여기서 데이터를 읽거나 쓰는 작업을 뜻한다. 시험 경로를 바꾸면 같은 랙에서도 측정값에 영향을 주는 구성 요소가 달라진다.</p>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">시험과 도구</th><th scope="col">답을 얻고 싶은 질문</th></tr></thead><tbody><tr><td>Bare Metal · fio</td><td>SSD를 Ceph에 넣기 전, 서버가 장치를 직접 읽고 쓸 때 어떤 값이 나오는가? 이때 얻은 값을 기준값(Baseline)으로 보관한다.</td></tr>
-<tr><td>RBD · rbd bench</td><td>VM을 거치지 않고 S02에서 Ceph의 가상 디스크를 쓸 때 네트워크와 복제를 포함해 어떤 값이 나오는가?</td></tr>
-<tr><td>VM Block · fio</td><td>고객이 쓰듯 VM 안에서 연결한 시험 볼륨을 읽고 쓸 때 어떤 값이 나오는가?</td></tr>
-<tr><td>S3 Object · Warp</td><td>정해진 크기의 객체를 여러 요청으로 올리거나 받을 때 초당 몇 건을 처리하고 얼마나 걸리는가?</td></tr></tbody></table></div>
-<figure class="article-figure"><iframe src="../figures/paths.html" title="SSD를 시험하는 네 가지 경로"></iframe><figcaption>SSD를 시험하는 네 가지 경로 <a href="../figures/paths.html">크게 보기</a></figcaption></figure>
-<p>DUT의 일련번호를 확인하고 직접 쓰기 시험을 마친 뒤 Ceph에 편입한다. 활성 OSD에 직접 쓰기 시험을 하면 Ceph가 쓰고 있는 데이터를 덮어쓸 수 있다. RBD·VM·S3가 같은 S02와 저장 서버를 사용하므로 측정 시간을 나눈다. <a href="https://fio.readthedocs.io/en/latest/fio_doc.html">fio 설명서</a> · <a href="https://github.com/minio/warp">Warp 프로젝트</a></p>
-<h2 id="section-5">결과표의 숫자는 어떻게 읽을까</h2>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">지표</th><th scope="col">뜻과 읽는 법</th></tr></thead><tbody><tr><td>IOPS</td><td>초당 완료한 읽기·쓰기 횟수. 한 번에 4 KiB를 읽었는지 1 MiB를 읽었는지 함께 본다.</td></tr>
-<tr><td>Throughput · 처리량</td><td>초당 옮긴 데이터의 양. MiB/s와 MB/s는 단위가 다르므로 결과표에 단위를 함께 적는다.</td></tr>
-<tr><td>Latency · 지연시간</td><td>요청 한 건이 완료되기까지 걸린 시간. P99가 8 ms라면 해당 조건에서 요청의 약 99%가 8 ms 이내에 끝났다는 뜻이다.</td></tr>
-<tr><td>Queue Depth · 큐 깊이</td><td>한 시점에 완료를 기다리며 진행 중인 I/O 수. 한 번에 하나씩 보내는 시험과 여러 개를 겹쳐 보내는 시험은 조건이 다르다.</td></tr>
-<tr><td>S3 ops/s · 동시성</td><td>초당 완료한 객체 요청 수와 동시에 진행한 요청 수. 객체 한 개의 크기, PUT·GET 종류와 함께 읽는다.</td></tr></tbody></table></div>
-<p><strong>숫자 예시.</strong> 매번 4 KiB를 읽어 초당 10,000건을 마치면 처리량은 약 <strong>39.1 MiB/s</strong>다. 같은 시험의 IOPS와 처리량을 서로 다른 단위로 표현한 것이다. 이 숫자는 계산 예시이고 프로젝트의 실측값은 아직 없다. <a href="../measurements/#results">SSD 시험 결과 기록표</a></p>
-<figure class="article-figure"><iframe src="../figures/metrics.html" title="IOPS와 처리량, P99 지연시간"></iframe><figcaption>IOPS와 처리량, P99 지연시간 <a href="../figures/metrics.html">크게 보기</a></figcaption></figure>
-<h2 id="section-6">설치와 운영 회의에서 자주 나오는 말</h2>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">용어</th><th scope="col">기획안에서 읽는 뜻</th></tr></thead><tbody><tr><td>Ubuntu Server · LTS</td><td>다섯 서버에 설치할 리눅스 운영체제다. LTS는 장기 지원 버전을 뜻한다.</td></tr>
-<tr><td>Kolla-Ansible · cephadm</td><td>Kolla-Ansible은 OpenStack 배포에, cephadm은 Ceph 설치와 관리에 사용한다.</td></tr>
-<tr><td>NIC · ToR · VLAN · MTU</td><td>NIC는 서버의 네트워크 연결 장치, ToR은 랙 안 서버를 연결하는 스위치다. VLAN은 같은 장비 위에서 망을 논리적으로 나누고, MTU는 한 번에 실을 수 있는 네트워크 패킷 크기의 상한과 관련된 설정이다.</td></tr>
-<tr><td>Prometheus · Grafana</td><td>Prometheus는 시간에 따라 바뀌는 수치를 수집하고, Grafana는 이를 그래프로 보여 준다. 시험 중 처리량이 떨어진 시각에 CPU나 네트워크도 포화됐는지 살펴본다.</td></tr>
-<tr><td>nvme-cli · smartmontools</td><td>SSD가 보고하는 온도, 사용량, 오류 등 상태 정보를 읽는 도구다. 확인 가능한 항목은 장치와 연결 방식에 따라 달라진다.</td></tr>
-<tr><td>SPOF · HA</td><td>SPOF는 하나의 구성 요소가 멈출 때 특정 서비스가 중단되는 지점이다. HA는 장애가 나도 서비스를 이어 가도록 만드는 구성이다. 이 과제는 Controller 한 대를 쓰므로 S01 장애 시 VM 생성 같은 관리 작업이 영향을 받는다.</td></tr></tbody></table></div>
-<p><a href="../overview/">Mini Cloud 기획안</a> · <a href="../operations/">설치 및 운영 가이드</a></p>
-    </article>
-  </div>
-  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../overview/">Mini Cloud 기반 SSD 검증 환경 구축</a> <a href="../operations/">Mini Cloud 설치 및 운영 가이드</a> <a href="../measurements/">SSD 검증 조건과 결과 기록표</a></nav>
-</main>
-<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="../#posts">전체 글</a></div></footer>
+  <main class="shell article">
+    <h1>최신 문서로 이동</h1>
+    <p><a id="destination" href="../ssd-validation/glossary/">기술 용어집 열기</a></p>
+    <ul>
+      <li><a href="../ssd-validation/glossary/#rack" data-previous="section-1">서버 5대의 역할</a></li>
+      <li><a href="../ssd-validation/#flow" data-previous="section-2">블록과 객체 요청 경로</a></li>
+      <li><a href="../ssd-validation/glossary/#openstack-internals" data-previous="section-3">OpenStack 내부 구조</a></li>
+      <li><a href="../ssd-validation/#tests" data-previous="section-4">네 가지 시험 경로</a></li>
+      <li><a href="../ssd-validation/glossary/#tests" data-previous="section-5">결과표 읽기</a></li>
+      <li><a href="../ssd-validation/glossary/#observe" data-previous="section-6">모니터링과 SSD 상태</a></li>
+    </ul>
+    <p><a href="../">Mini Cloud 홈</a></p>
+  </main>
 </body>
 </html>

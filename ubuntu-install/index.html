@@ -18,7 +18,15 @@
 <header class="header">
   <div class="shell header-inner">
     <a href="../" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
-    <nav class="nav" aria-label="글 탐색"><a href="../overview/">설계</a> <a href="../guide/">기초 안내</a> <a href="../glossary/">용어집</a> <a href="../operations/">구축·운영</a> <a href="../decisions/">설계 결정</a> <a href="../measurements/">성능 기록</a></nav>
+    <nav class="nav" aria-label="문서 탐색">
+      <a href="../ssd-validation/">설계·시험</a>
+      <a href="../ssd-validation/glossary/">용어집</a>
+      <a href="../ssd-validation/presentation/">발표 대본</a>
+      <a href="../ubuntu-install/" aria-current="page">Ubuntu 설치</a>
+      <a href="../operations/">운영 개요</a>
+      <a href="../measurements/">결과 기록</a>
+      <a href="https://github.com/black-ink88/mini-cloud-ssd-pages/blob/main/RUNBOOK.md">인수 기준</a>
+    </nav>
   </div>
 </header>
 <main class="shell article install-guide" id="main">
@@ -715,8 +723,8 @@ curl -fsS --retry 12 --retry-connrefused --retry-delay 2 --max-time 5 \
 <p>8 GiB VM에 Ceph·OpenStack·모니터링을 동시에 띄우니 메모리 부족으로 일부 프로세스가 재시작됐다. 실습 VM에 스왑을 추가하고 시험을 마친 서비스를 잠시 중지해 다음 단계로 진행했다. 가상 디스크의 수치는 설치 확인에 사용했다. 물리 SSD의 SMART 값·성능과 S01~S05 사이의 물리 NIC·VLAN·3복제는 이 환경에서 확인할 수 없다.</p>
     </article>
   </div>
-  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../operations/">Mini Cloud 설치 및 운영 가이드</a> <a href="../overview/">Mini Cloud SSD 검증 설계</a> <a href="../measurements/">SSD 검증 조건과 결과 기록표</a></nav>
+  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../operations/">Mini Cloud 설치 및 운영 가이드</a> <a href="../ssd-validation/">설계·시험 계획</a> <a href="../measurements/">SSD 검증 조건과 결과 기록표</a></nav>
 </main>
-<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="../#posts">전체 글</a></div></footer>
+<footer class="footer"><div class="shell"><span>Mini Cloud SSD 검증</span><a href="../#posts">전체 문서</a></div></footer>
 </body>
 </html>

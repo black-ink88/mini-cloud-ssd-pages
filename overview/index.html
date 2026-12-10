@@ -1,69 +1,26 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="5대 물리 서버로 OpenStack과 Ceph를 구성해 고객이 사용하는 경로에서 SSD I/O를 관측한다.">
-<title>Mini Cloud 기반 SSD 검증 환경 구축 | Mini Cloud</title>
-<link rel="stylesheet" href="../assets/site.css?v=nav-2">
-<script src="../assets/figures.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://black-ink88.github.io/mini-cloud-ssd-pages/ssd-validation/">
+  <link rel="stylesheet" href="../assets/site.css?v=pages-home">
+  <title>설계·시험 계획 | Mini Cloud</title>
+  <script src="../assets/redirect.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">본문으로 이동</a>
-<header class="header">
-  <div class="shell header-inner">
-    <a href="../" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
-    <nav class="nav" aria-label="글 탐색"><a href="../overview/" aria-current="page">기획안</a> <a href="../guide/">기초 안내</a> <a href="../glossary/">용어집</a> <a href="../architecture/">전체 구성도</a> <a href="../operations/">구축·운영</a> <a href="../decisions/">설계 결정</a> <a href="../measurements/">성능 기록</a></nav>
-  </div>
-</header>
-<main class="shell article" id="main">
-  <header class="article-head">
-    <p class="crumb"><a href="../">홈</a> <span aria-hidden="true">/</span> 기획안</p>
-    <h1>Mini Cloud 기반 SSD 검증 환경 구축</h1>
-    <p class="lead">5대 물리 서버로 OpenStack과 Ceph를 구성해 고객이 사용하는 경로에서 SSD I/O를 관측한다.</p>
-  </header>
-  <div class="article-layout">
-    <nav class="toc" aria-label="이 글의 목차"><strong>이 글의 내용</strong><ul><li><a href="#purpose">검증 환경의 목적</a></li>
-<li><a href="#topology">5대 서버 구성</a></li>
-<li><a href="#stack">기술 스택</a></li>
-<li><a href="#scope">검증과 범위</a></li>
-<li><a href="#checks">완료 기준</a></li></ul></nav>
-    <article class="prose">
-<aside class="callout">
-<p><strong>설계 상태.</strong> 장비 모델, 수량 및 OpenStack·Kolla-Ansible·Ceph의 세부 릴리스는 미확정이다. 시험 성능은 아직 측정하지 않았다.</p>
-</aside>
-<h2 id="purpose">검증 환경의 목적</h2>
-<p>한 개의 Ceph 클러스터를 VM 볼륨과 S3 객체 저장소로 함께 사용한다. 같은 장비에서 물리 SSD 직접 접근, Ceph 분산 블록 스토리지, 가상머신, S3 객체 API까지 경로를 바꿔 관측한다.</p>
-<figure class="article-figure"><iframe src="../figures/testbed.html" title="테스트베드 구성 요약"></iframe><figcaption>테스트베드 구성 요약 <a href="../figures/testbed.html">크게 보기</a></figcaption></figure>
-<h2 id="topology">5대 서버 구성</h2>
-<figure class="article-figure"><iframe src="../figures/architecture.html" title="5대 서버 시스템 아키텍처"></iframe><figcaption>5대 서버 시스템 아키텍처 <a href="../figures/architecture.html">크게 보기</a></figcaption></figure>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">서버</th><th scope="col">역할</th><th scope="col">주요 서비스</th></tr></thead><tbody><tr><td>S01</td><td>Controller + Compute</td><td>OpenStack 제어, KVM/QEMU, 모니터링</td></tr>
-<tr><td>S02</td><td>Compute</td><td>Nova Compute, KVM/QEMU, 측정 VM, RBD·S3 클라이언트</td></tr>
-<tr><td>S03</td><td>Storage</td><td>Ceph MON, MGR, OSD, RGW</td></tr>
-<tr><td>S04</td><td>Storage</td><td>Ceph MON, MGR, OSD</td></tr>
-<tr><td>S05</td><td>Storage</td><td>Ceph MON, OSD</td></tr></tbody></table></div>
-<p>세 저장 호스트에 복제본을 나누어 둔다. 시스템 디스크와 시험 SSD를 물리적으로 구분한다. S02 VM의 부팅 디스크와 Glance 이미지는 로컬 저장소를 쓰고, Cinder 시험 볼륨만 Ceph RBD를 사용한다.</p>
-<figure class="article-figure"><iframe src="../figures/data-path.html?v=journey-2" title="SSD 시험 요청과 Grafana 관측 경로"></iframe><figcaption>SSD 시험 요청과 Grafana 관측 경로 <a href="../figures/data-path.html?v=journey-2">크게 보기</a></figcaption></figure>
-<h2 id="stack">기술 스택</h2>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">계층</th><th scope="col">설계 기준</th><th scope="col">쓰임</th></tr></thead><tbody><tr><td>운영체제</td><td>Ubuntu Server 24.04 LTS 계열</td><td>물리 서버 운영</td></tr>
-<tr><td>클라우드·가상화</td><td>OpenStack · KVM/QEMU</td><td>VM, 가상 네트워크, 볼륨 연결</td></tr>
-<tr><td>스토리지</td><td>Ceph BlueStore · RBD · RGW</td><td>Block 볼륨과 S3 호환 객체 저장</td></tr>
-<tr><td>배포</td><td>Kolla-Ansible · cephadm</td><td>OpenStack과 Ceph 설치</td></tr>
-<tr><td>관측</td><td>Prometheus · Grafana · nvme-cli · smartmontools</td><td>CPU, 네트워크, 스토리지와 SSD 상태</td></tr>
-<tr><td>측정</td><td>fio · rbd bench · Warp</td><td>경로별 기본 I/O</td></tr></tbody></table></div>
-<p><a href="https://docs.openstack.org/kolla-ansible/latest/">OpenStack 배포 문서</a> · <a href="https://docs.ceph.com/en/latest/">Ceph 문서</a></p>
-<h2 id="scope">검증과 범위</h2>
-<p>시험 SSD를 Ceph에 편입하기 전에는 fio를 직접 실행해 기준값을 확보한다. 분산 경로는 S02의 rbd bench에서, 고객의 블록 경로는 S02의 VM에 붙인 시험 볼륨에 fio를 실행해 측정한다. S3 경로는 Warp를 사용하고 테스트 객체의 PUT과 GET으로 내용도 확인한다.</p>
-<figure class="article-figure"><iframe src="../figures/roles.html" title="클라우드·스토리지·통합 검증의 업무 구분"></iframe><figcaption>클라우드·스토리지·통합 검증의 업무 구분 <a href="../figures/roles.html">크게 보기</a></figcaption></figure>
-<figure class="article-figure"><iframe src="../figures/scope.html" title="테스트베드가 다루는 기술 범위"></iframe><figcaption>테스트베드가 다루는 기술 범위 <a href="../figures/scope.html">크게 보기</a></figcaption></figure>
-<p>제어 노드와 측정 VM의 자원 경합을 줄이기 위해 측정 VM을 S02에서 실행한다. 배포 이미지에 접근하지 못하면 네트워크와 접근 권한을 확인한다. 볼륨 생성은 성공했으나 연결이 실패하면 Nova Compute의 Ceph 인증과 VM 내부 장치 인식을 확인한다.</p>
-<h2 id="checks">완료 기준</h2>
-<p>대표 시험을 다시 실행할 수 있도록 원본 결과와 조건을 보관한다. 아래 체크리스트는 방문자가 직접 표시하는 항목으로 표시 상태는 현재 브라우저에 저장된다.</p>
-<figure class="article-figure"><iframe src="../figures/checklist.html" title="산출물 체크리스트"></iframe><figcaption>산출물 체크리스트 <a href="../figures/checklist.html">크게 보기</a></figcaption></figure>
-    </article>
-  </div>
-  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../guide/">처음 읽는 Mini Cloud SSD 기술 설명서</a> <a href="../decisions/">Mini Cloud 설계 결정과 이슈</a></nav>
-</main>
-<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="../#posts">전체 글</a></div></footer>
+  <main class="shell article">
+    <h1>최신 문서로 이동</h1>
+    <p><a id="destination" href="../ssd-validation/">설계·시험 계획 열기</a></p>
+    <ul>
+      <li><a href="../ssd-validation/#top" data-previous="purpose">검증 목적</a></li>
+      <li><a href="../ssd-validation/#architecture" data-previous="topology">서버 5대 구성</a></li>
+      <li><a href="../ssd-validation/#decisions" data-previous="stack">기술 스택</a></li>
+      <li><a href="../ssd-validation/#deliverables" data-previous="scope">검증 범위</a></li>
+      <li><a href="../ssd-validation/#deliverables" data-previous="checks">완료 기준</a></li>
+    </ul>
+    <p><a href="../">Mini Cloud 홈</a></p>
+  </main>
 </body>
 </html>

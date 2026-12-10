@@ -1,53 +1,24 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="단일 랙, 로컬 부팅 디스크, Ceph 복제 정책을 선택한 이유와 확인이 필요한 조건을 정리한다.">
-<title>Mini Cloud 설계 결정과 이슈 | Mini Cloud</title>
-<link rel="stylesheet" href="../assets/site.css?v=nav-2">
-<script src="../assets/figures.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://black-ink88.github.io/mini-cloud-ssd-pages/ssd-validation/">
+  <link rel="stylesheet" href="../assets/site.css?v=pages-home">
+  <title>기술을 선택한 이유 | Mini Cloud</title>
+  <script src="../assets/redirect.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">본문으로 이동</a>
-<header class="header">
-  <div class="shell header-inner">
-    <a href="../" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
-    <nav class="nav" aria-label="글 탐색"><a href="../overview/">기획안</a> <a href="../guide/">기초 안내</a> <a href="../glossary/">용어집</a> <a href="../architecture/">전체 구성도</a> <a href="../operations/">구축·운영</a> <a href="../decisions/" aria-current="page">설계 결정</a> <a href="../measurements/">성능 기록</a></nav>
-  </div>
-</header>
-<main class="shell article" id="main">
-  <header class="article-head">
-    <p class="crumb"><a href="../">홈</a> <span aria-hidden="true">/</span> 설계 결정</p>
-    <h1>Mini Cloud 설계 결정과 이슈</h1>
-    <p class="lead">단일 랙, 로컬 부팅 디스크, Ceph 복제 정책을 선택한 이유와 확인이 필요한 조건을 정리한다.</p>
-  </header>
-  <div class="article-layout">
-    <nav class="toc" aria-label="이 글의 목차"><strong>이 글의 내용</strong><ul><li><a href="#architecture">인프라와 저장 방식</a></li>
-<li><a href="#replication">복제와 장애 범위</a></li>
-<li><a href="#issues">이슈 기록</a></li></ul></nav>
-    <article class="prose">
-<h2 id="architecture">인프라와 저장 방식</h2>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">결정</th><th scope="col">근거와 영향</th></tr></thead><tbody><tr><td>단일 랙, 물리 서버 5대</td><td>물리 인프라 규모 안에서 클라우드 제어, VM 실행, Ceph 저장 역할을 나눈다.</td></tr>
-<tr><td>S01 제어·컴퓨트, S02 측정 컴퓨트</td><td>S02에서 측정 VM과 S3 클라이언트를 실행해 제어 부하의 영향을 줄인다.</td></tr>
-<tr><td>OpenStack과 KVM/QEMU</td><td>볼륨 생성·연결, 가상 네트워크, 게스트 I/O를 포함하는 IaaS 경로를 검증할 수 있다.</td></tr>
-<tr><td>Ceph RBD와 RGW</td><td>같은 분산 저장소에 VM용 블록 볼륨과 S3 호환 객체를 제공한다.</td></tr>
-<tr><td>VM 부팅 디스크·Glance는 로컬</td><td>첨부한 RBD 시험 볼륨을 명확히 구분한다.</td></tr>
-<tr><td>기본 I/O 검증을 완료 기준으로 사용</td><td>네 경로마다 재현 조건과 원본 성능 기록을 확보한다.</td></tr></tbody></table></div>
-<h2 id="replication">복제와 장애 범위</h2>
-<p>Ceph 저장 풀은 호스트 단위로 사본 3개를 분산하는 구성을 기준으로 설계했다. <code>size=3</code>과 <code>min_size=2</code>, 호스트 장애 도메인은 실제 풀 설정에서 확인한다. 저장 호스트가 한 대 사라지면 세 번째 호스트가 복구되거나 교체될 때까지 세 호스트에 복제본을 나누어 둘 수 없다. RGW는 S03에서 S3 요청을 받고 OpenStack 제어 서비스는 S01에 둔다.</p>
-<p>장애 시 어떤 요청이 영향을 받는지는 장애 지점과 현재 Ceph 상태에 달려 있다. 예를 들어 S01이 중단되면 VM 생성이나 볼륨 연결과 같은 제어 작업에 영향이 생긴다. 객체의 삭제는 클러스터 사본에도 반영되므로 과거 버전 보존 여부는 별도의 백업이나 버전 정책으로 결정한다.</p>
-<h2 id="issues">이슈 기록</h2>
-<p>현재 문서에서 확인된 실제 운영 이슈는 아직 없다. 아래 표는 설계상 확인이 필요한 항목이다.</p>
-<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">확인 항목</th><th scope="col">확인할 내용</th></tr></thead><tbody><tr><td>이미지 접근</td><td>각 호스트에서 필요한 저장소까지 네트워크와 접근 권한이 있는지 확인</td></tr>
-<tr><td>볼륨 연결</td><td>Cinder 생성 결과와 S02의 Ceph 인증, VM 내부의 읽기·쓰기 확인</td></tr>
-<tr><td>자원 경합</td><td>VM 배치와 CPU·네트워크·Ceph의 실제 부하를 같이 기록</td></tr>
-<tr><td>실제 장비와 릴리스</td><td>시스템 디스크와 DUT 식별, NIC/스위치 사양, OpenStack·Kolla-Ansible·Ceph 호환성 확인</td></tr></tbody></table></div>
-<p>설계가 바뀌면 어떤 구성 요소를 바꿨는지, 바꾼 이유와 영향을 받은 시험 경로를 기록한다.</p>
-    </article>
-  </div>
-  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../overview/">Mini Cloud 기반 SSD 검증 환경 구축</a> <a href="../operations/">Mini Cloud 설치 및 운영 가이드</a></nav>
-</main>
-<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="../#posts">전체 글</a></div></footer>
+  <main class="shell article">
+    <h1>최신 문서로 이동</h1>
+    <p><a id="destination" href="../ssd-validation/#decisions">기술을 선택한 이유 열기</a></p>
+    <ul>
+      <li><a href="../ssd-validation/#decisions" data-previous="architecture">인프라와 저장 방식</a></li>
+      <li><a href="../ssd-validation/glossary/#ceph" data-previous="replication">복제와 장애 도메인</a></li>
+      <li><a href="../ubuntu-install/#troubleshooting" data-previous="issues">설치 및 시험 오류 대응</a></li>
+    </ul>
+    <p><a href="../">Mini Cloud 홈</a></p>
+  </main>
 </body>
 </html>
