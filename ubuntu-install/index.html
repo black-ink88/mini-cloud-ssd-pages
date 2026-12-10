@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Ubuntu 24.04에서 fio, KVM, Ceph, OpenStack과 Grafana를 순서대로 설치하고 Mini Cloud SSD 시험 경로를 확인하는 실습.">
+<title>Ubuntu에서 Mini Cloud 하나씩 설치하기 | Mini Cloud</title>
+<link rel="stylesheet" href="../assets/site.css?v=design-3">
+<style>
+  .install-guide pre { margin: .75rem 0 1rem; padding: .85rem 1rem; overflow-x: auto; background: var(--mint); border: 1px solid var(--line); border-radius: .38rem; line-height: 1.55; }
+  .install-guide pre code { padding: 0; background: none; overflow-wrap: normal; }
+  .install-guide pre:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  .install-guide .toc ol { display: grid; gap: .35rem; margin: 0; padding-inline-start: 1.25rem; font-size: .87rem; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="header">
+  <div class="shell header-inner">
+    <a href="../" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
+    <nav class="nav" aria-label="글 탐색"><a href="../overview/">설계</a> <a href="../guide/">기초 안내</a> <a href="../glossary/">용어집</a> <a href="../operations/">구축·운영</a> <a href="../decisions/">설계 결정</a> <a href="../measurements/">성능 기록</a></nav>
+  </div>
+</header>
+<main class="shell article install-guide" id="main">
+  <header class="article-head">
+    <p class="crumb"><a href="../">홈</a> <span aria-hidden="true">/</span> <a href="../operations/">구축·운영</a></p>
+    <h1>Ubuntu에서 Mini Cloud 하나씩 설치하기</h1>
+    <p class="lead">설치 전에 디스크, 콘솔, 네트워크를 확인한다. Ubuntu 한 대에서 fio로 시작하고, S01~S05를 준비했다면 Ceph부터 OpenStack VM, Cinder 볼륨, Grafana까지 연결한다. <a href="#apple-silicon">Apple Silicon 맥북에서 시작하기</a></p>
+  </header>
+  <div class="article-layout">
+    <nav class="toc" aria-label="이 글의 목차"><strong>실습 순서</strong><ol start="0">
+      <li><a href="#before">설치 전 주의사항</a></li>
+      <li><a href="#ubuntu">Ubuntu와 SSH</a></li>
+      <li><a href="#local">fio · SSD 상태 · KVM</a></li>
+      <li><a href="#ceph">Ceph 설치와 OSD 편입</a></li>
+      <li><a href="#rbd">RBD 블록 시험</a></li>
+      <li><a href="#s3">RGW · S3 · Warp</a></li>
+      <li><a href="#openstack">OpenStack과 VM</a></li>
+      <li><a href="#cinder">Cinder 볼륨 연결</a></li>
+      <li><a href="#monitoring">Prometheus · Grafana</a></li>
+      <li><a href="#finish">결과와 정리</a></li>
+      <li><a href="#troubleshooting">막혔을 때 확인 순서</a></li>
+      <li><a href="#validation">Ubuntu 실행 검증</a></li>
+    </ol></nav>
+    <article class="prose">
+<h2 id="before">0. 설치 전에 꼭 확인할 것</h2>
+<aside class="callout"><p><strong>데이터가 있는 장비라면 백업과 복원 확인부터 한다.</strong> Ubuntu 설치, Ceph OSD 편입, VM의 <code>mkfs.ext4</code>는 선택한 디스크에 기록한다. Warp는 시험 버킷의 객체를 비울 수 있다. 장치나 버킷의 소유·용도를 확인할 수 없으면 해당 단계에서 멈춘다.</p></aside>
+<p>Ubuntu 한 대에서는 1·2단계와 8단계의 로컬 수집을 실습한다. 전체 구축에는 S01~S05와 실습 전용 관리망·Ceph망·Provider 망이 필요하다. 예시는 Ubuntu Server 24.04 LTS amd64, Ceph Tentacle 20.2 계열, OpenStack/Kolla-Ansible 2026.1, Warp 1.8.2 기준이다. 코드 블록은 표시된 호스트의 Bash에서 실행하고, 각 단계의 통과 기준을 확인한 뒤 다음으로 간다.</p>
+
+<h3 id="physical-pc">Intel·AMD 물리 PC에서 먼저 확인할 것</h3>
+<ul>
+  <li><strong>OpenStack VM을 띄울 PC.</strong> BIOS/UEFI에서 Intel VT-x 또는 AMD-V를 켠다. Ubuntu에서 <code>/dev/kvm</code>을 확인한다. 필요하면 <code>sudo apt install -y cpu-checker</code> 후 <code>kvm-ok</code>에서 <code>KVM acceleration can be used</code>가 나오는지 확인한다. 물리 PC에 Ubuntu를 직접 설치하면 OpenStack의 KVM이 물리 CPU를 사용한다. <a href="https://ubuntu.com/server/docs/how-to/virtualisation/libvirt/">Ubuntu KVM 확인</a></li>
+  <li><strong>네트워크와 디스크.</strong> 가이드의 OpenStack 구성에서는 관리 NIC와 VM용 Provider NIC를 분리한다. Ceph OSD를 실습하려면 OS 디스크와 별도로 비워도 되는 시험 디스크를 준비한다. 한 PC에서 기능을 실습할 수 있고, 서버 장애와 3복제는 3대의 저장 노드가 있는 구성에서 확인한다. <a href="https://docs.openstack.org/kolla-ansible/2026.1/reference/networking/neutron.html">OpenStack Provider NIC</a></li>
+  <li><strong>같은 PC에 서비스를 함께 올릴 때.</strong> Kolla 평가용 최소값은 RAM 8 GB와 디스크 40 GB다. Ceph와 모니터링까지 함께 띄운 실습에서는 8 GiB에서도 메모리 부족이 발생했다. Cinder와 Nova/libvirt 이미지의 Ceph 클라이언트 호환성도 7단계에서 확인한다. <a href="https://docs.openstack.org/kolla-ansible/2026.1/user/quickstart.html#host-machine-requirements">Kolla 호스트 요구 사항</a></li>
+</ul>
+
+<h3 id="apple-silicon">Apple Silicon 맥북에서 실습할 때</h3>
+<p>macOS에 Lima를 설치하고 Ubuntu 24.04 <strong>ARM64 VM</strong>을 띄운다. Homebrew를 쓰면 <code>brew install lima</code>로 설치한다. 아래 명령은 맥북 터미널에서 실행한다. 이후 <code>limactl shell</code>로 들어간 Ubuntu에서 Linux 명령을 실행한다. <a href="https://lima-vm.io/docs/installation/">Lima 설치</a> · <a href="https://lima-vm.io/docs/config/vmtype/vz/">Lima VZ 가상화</a></p>
+<pre tabindex="0"><code data-lang="bash">limactl start --name mini-cloud-arm --vm-type vz --arch aarch64 \
+  --cpus 4 --memory 6 --disk 40 --mount-none --containerd none \
+  template:ubuntu-24.04
+limactl shell mini-cloud-arm
+dpkg --print-architecture</code></pre>
+<p>M1·M2에서는 위 명령 그대로 Ubuntu ARM64 VM을 띄워 기본 실습을 진행한다. 위 명령의 6 GiB 메모리는 도구를 하나씩 실습할 때의 시작값이다. M5 맥북에서 Ceph·OpenStack·모니터링을 한 Ubuntu에 함께 올리니 8 GiB에서도 메모리 부족이 발생했다.</p>
+<ul>
+  <li><strong>Ubuntu와 기본 도구.</strong> <code>dpkg</code>에서 <code>arm64</code>가 나오면 정상이다. fio·Prometheus·Grafana는 ARM Ubuntu 패키지로 실습할 수 있다. 별도 빈 가상 디스크를 준비하면 Ceph RBD와 S3도 확인할 수 있다.</li>
+  <li><strong>ARM용 설치 파일.</strong> AWS CLI는 <code>awscli-exe-linux-aarch64.zip</code>, Warp는 <code>linux-arm64</code> 경로의 <code>warp_1.8.2_arm64.deb</code>를 사용한다. ARM Ubuntu로 OpenStack을 배포할 때는 Kolla에 <code>openstack_tag_suffix: "-aarch64"</code>를 설정한다. Glance에는 <code>noble-server-cloudimg-arm64.img</code>를 올리고 이미지 생성에 <code>--property architecture=aarch64 --property hw_firmware_type=uefi</code>를 추가한다. <a href="https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html">AWS CLI Linux ARM 설치</a> · <a href="https://github.com/minio/warp/releases/tag/v1.8.2">Warp ARM 릴리스</a> · <a href="https://docs.openstack.org/kolla-ansible/2026.1/user/quickstart-development.html">Kolla AArch64 이미지 설정</a></li>
+  <li><strong>OpenStack 안에서 게스트를 부팅할 때.</strong> Apple Virtualization.framework의 하드웨어 중첩 가상화는 M3 이상에서 지원한다. 새 Lima VM을 만들 때 <code>--nested-virt</code>를 사용하고 Ubuntu에서 <code>/dev/kvm</code>을 확인한다. M5 실습에서는 KVM과 Nova의 VM 생성까지 확인했다. 게스트 SSH와 게스트 내부 볼륨 시험은 <a href="#validation">Ubuntu 실행 검증</a>의 결과를 참고한다. <a href="https://developer.apple.com/documentation/virtualization/vzgenericplatformconfiguration/isnestedvirtualizationsupported">Apple 중첩 가상화 지원 범위</a></li>
+</ul>
+<details>
+  <summary>Ceph 실습용 빈 가상 디스크 추가</summary>
+  <p>위에서 새로 만든 실습 VM을 사용한다. Ubuntu 셸에서 <code>exit</code>한 뒤 맥북 터미널에서 실행한다. 이 설정은 VM의 추가 디스크 목록을 교체한다. 기존 연결이 있는 VM이라면 현재 목록을 먼저 확인한다.</p>
+<pre tabindex="0"><code data-lang="bash">limactl stop mini-cloud-arm
+limactl disk create mini-cloud-dut --size 16GiB
+limactl edit mini-cloud-arm \
+  --set '.additionalDisks = [{"name":"mini-cloud-dut","format":false,"mount":false}]'
+limactl start mini-cloud-arm
+limactl shell mini-cloud-arm
+lsblk -e7 -o NAME,PATH,SIZE,TYPE,FSTYPE,MOUNTPOINTS</code></pre>
+  <p>Ubuntu에서 새 16 GiB 디스크를 확인한다. 이 디스크는 맥북 안의 가상 디스크 파일이다. 5대 구성의 호스트·네트워크·복제 설정은 본문을 따른다.</p>
+</details>
+
+<h3>디스크와 복구 수단 확인</h3>
+<ul>
+  <li><strong>OS 디스크와 시험 SSD를 구분한다.</strong> 물리 서버라면 호스트명, 슬롯, 모델, 일련번호, 용량, OS·시험 용도를 적는다. 서버에서 같은 용량으로 보이는 디스크도 일련번호를 대조한다. <code>/dev/sdb</code> 같은 이름은 재부팅 뒤 달라질 수 있다. 가상 디스크에 일련번호나 <code>by-id</code>가 없으면 하이퍼바이저의 연결 위치·용량을 게스트의 <code>lsblk</code>, <code>by-path</code>와 대조한다.</li>
+  <li><strong>마운트가 없어도 데이터가 있을 수 있다.</strong> 파일시스템, 파티션, LVM, RAID, 암호화 볼륨, 기존 Ceph 흔적을 확인한다. Ubuntu 설치 화면에서도 OS 디스크의 모델과 용량을 확인한다. 아래 읽기 전용 점검에서 장치를 식별할 수 없으면 포맷이나 편입을 진행하지 않는다.</li>
+  <li><strong>콘솔과 복원 경로를 확보한다.</strong> 물리 장비는 로컬 콘솔이나 BMC, 가상 장비는 하이퍼바이저 콘솔로 접속해 본다. 기존 환경은 디스크와 주요 설정을 별도 위치에 백업하고 복원 가능 여부를 확인한다. 가상 실습에서는 데이터가 들어가기 전의 초기 상태를 보관할 수 있다. Ceph를 구축한 뒤에는 스토리지 노드 한 대만 과거 스냅샷으로 되돌리는 방식으로 장애를 복구하지 않는다.</li>
+</ul>
+<p>Ubuntu나 라이브 환경의 콘솔에서 다음 명령으로 장치를 읽는다. <code>lsblk -s</code>는 루트 파일시스템이 올라간 논리 볼륨과 아래쪽 디스크 관계를 확인하는 데 쓴다. <code>wipefs --no-act</code>는 선택한 장치의 알려진 서명을 보여 준다. 출력이 비어 있어도 데이터 삭제가 허용된 디스크인지 별도로 확인한다.</p>
+<pre tabindex="0"><code data-lang="bash">hostname -s
+lsblk -e7 -o NAME,PATH,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL,SERIAL,WWN
+root_source=$(findmnt -n -o SOURCE /)
+printf '루트 파일시스템 장치 %s\n' "$root_source"
+if [ -b "$root_source" ]; then lsblk -s "$root_source"; fi
+for link_dir in /dev/disk/by-id /dev/disk/by-path; do
+  if [ -d "$link_dir" ]; then ls -l "$link_dir"/; fi
+done
+read -r -p '확인할 장치 경로: ' CHECK_DEVICE
+if [ -b "$CHECK_DEVICE" ]; then
+  lsblk -o NAME,PATH,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL,SERIAL "$CHECK_DEVICE"
+  sudo wipefs --no-act "$CHECK_DEVICE"
+fi</code></pre>
+
+<h3>실습망과 호스트 준비</h3>
+<ul>
+  <li><strong>예시 주소를 그대로 넣기 전에 중복을 확인한다.</strong> 관리 VIP와 VM 할당 범위를 DHCP·고정 IP 목록과 대조한다. ping에 응답이 없어도 빈 주소로 확정할 수 없다. Provider NIC는 Neutron이 브리지에 연결하므로 SSH나 기본 경로를 그 NIC에 두지 않는다.</li>
+  <li><strong>네트워크는 한 노드씩 바꾼다.</strong> 기존 Netplan 파일을 백업하고 콘솔에서 <code>netplan try</code>를 실행한다. 별도 터미널에서 새 IP로 SSH가 되는지 확인한 뒤 변경을 확정한다. 처음에는 경로 전체를 MTU 1500으로 맞추고, VLAN이나 점보 프레임은 양쪽 NIC와 스위치를 함께 확인한 뒤 바꾼다. <a href="https://netplan.readthedocs.io/en/stable/netplan-try/">Netplan 적용과 되돌리기</a> · <a href="https://docs.openstack.org/kolla-ansible/2026.1/reference/networking/neutron.html">Kolla Provider NIC 설정</a></li>
+  <li><strong>가상화·용량·외부 접속을 먼저 확인한다.</strong> S01·S02의 <code>/dev/kvm</code>, 컨테이너 이미지와 VM이 쓸 디스크 여유, DNS와 시간 동기화, 패키지·이미지 저장소 접속을 확인한다. 다섯 노드를 한 물리 호스트에 올릴 때는 중첩 가상화와 Provider 망의 게스트 MAC 전달을 확인한다. Kolla가 Nova용 컨테이너를 올리는 S01·S02에는 별도 실습용 libvirt를 설치하지 않는다.</li>
+</ul>
+<p>방화벽이 있는 환경에서는 아래 흐름을 확인한다. 표는 이 가이드에서 사용하는 주요 접속만 정리한다. 관리망과 Ceph망은 인터넷에서 접근할 수 없게 두고, 실습망 안에서도 필요한 발신 호스트로 범위를 좁힌다.</p>
+<div class="table-scroll" role="region" aria-label="실습 네트워크 확인표" tabindex="0"><table>
+<thead><tr><th scope="col">접속 방향</th><th scope="col">확인할 연결</th></tr></thead>
+<tbody>
+<tr><th scope="row">배포·관리 호스트 → 대상 노드</th><td>관리망 SSH TCP 22. S01의 Ansible과 S03의 cephadm이 대상에 도달해야 한다.</td></tr>
+<tr><th scope="row">Ceph 클라이언트와 저장 노드 → Ceph</th><td>MON TCP 3300·6789와 Ceph 데몬의 TCP 6800~7568 기본 범위. S01·S02에서 MON과 OSD에, 저장 노드끼리도 Ceph망에서 통신할 수 있어야 한다. <a href="https://docs.ceph.com/en/tentacle/rados/configuration/network-config-ref/">Ceph 포트와 네트워크 설정</a></td></tr>
+<tr><th scope="row">S02 → RGW</th><td>실습의 S3 엔드포인트 TCP 8080. 실습 예시의 HTTP는 격리망에서만 사용하고, 외부 접근이 필요하면 먼저 HTTPS와 접근 정책을 구성한다.</td></tr>
+<tr><th scope="row">Prometheus → 지표 대상</th><td>node exporter TCP 9100, 활성 Ceph MGR TCP 9283. Grafana 3000과 Prometheus 9090은 관리망 또는 SSH 터널에서 접근한다.</td></tr>
+<tr><th scope="row">관리망 ↔ VM</th><td>Provider L2에서 DHCP가 VM에 도달하는지, 관리망과 VM 대역이 라우팅되는지, 보안 그룹이 관리망의 TCP 22를 허용하는지 확인한다.</td></tr>
+</tbody></table></div>
+
+<h3>권한과 운영 범위</h3>
+<ul>
+  <li><strong>실습 전용 계정과 키를 쓴다.</strong> 이 가이드의 <code>lab</code> 계정은 배포를 위해 비대화형 sudo를 가진다. SSH 접속 범위를 관리망과 배포 호스트로 제한한다. Ceph 키링, <code>passwords.yml</code>, <code>clouds.yaml</code>, RGW 사용자 JSON, AWS 자격 증명, 토큰이 들어간 로그는 공유 문서나 저장소에 올리지 않는다.</li>
+  <li><strong>기존 서비스가 있는 서버는 먼저 충돌을 확인한다.</strong> 이미 설치된 Docker·Podman·libvirt·OpenStack, 기존 브리지와 VIP, 사용 중인 포트를 확인한다. 가이드의 배포 명령은 새 실습 노드에서 실행한다.</li>
+  <li><strong>Ceph 사본과 백업 계획을 따로 세운다.</strong> 3복제에서 쓰는 저장 공간에는 사본 세 개가 들어간다. 서버 세 대 중 한 대가 빠지면 이를 복구하거나 교체해야 다른 세 호스트에 다시 사본을 둘 수 있다. S01의 제어 서비스와 S03의 RGW는 각각 단일 노드에 있으므로 그 노드가 멈출 때 영향받는 서비스도 확인한다. 중요한 데이터의 백업은 별도 위치에 보관한다.</li>
+</ul>
+
+<h2 id="ubuntu">1. Ubuntu와 SSH 준비</h2>
+<p>Ubuntu 24.04 Server ISO로 부팅해 별도 OS 디스크에 설치한다. 설치 화면에서 계정 이름을 <code>lab</code>으로 지정하고 <strong>Install OpenSSH server</strong>를 선택한다. 시험 SSD를 OS 설치 대상으로 선택하면 기존 내용이 지워진다. 재부팅해 <code>lab</code>으로 로그인한 뒤 다음을 실행한다. <a href="https://releases.ubuntu.com/noble/">Ubuntu 24.04 다운로드</a> · <a href="https://ubuntu.com/server/docs/tutorial/basic-installation/">Ubuntu Server 설치 절차</a></p>
+<pre tabindex="0"><code data-lang="bash">sudo apt update
+sudo apt install -y openssh-server chrony ca-certificates curl jq git
+sudo systemctl enable --now ssh chrony
+cat /etc/os-release
+dpkg --print-architecture
+chronyc tracking
+ip -br address</code></pre>
+<p><strong>통과 기준.</strong> <code>VERSION_ID="24.04"</code>가 표시된다. Intel·AMD PC에서는 <code>amd64</code>, Apple Silicon의 Ubuntu VM에서는 <code>arm64</code>를 확인한다. 시간이 동기화되면 <code>chronyc tracking</code>에 <code>Leap status: Normal</code>이 나온다. 한 대 실습이면 바로 2단계로 간다.</p>
+
+<h3>전체 구축에서 쓸 주소와 디스크</h3>
+<div class="table-scroll" role="region" aria-label="노드 및 네트워크 예시" tabindex="0"><table>
+<thead><tr><th scope="col">호스트명</th><th scope="col">관리망</th><th scope="col">Ceph 클라이언트망</th><th scope="col">역할과 추가 디스크</th></tr></thead>
+<tbody>
+<tr><th scope="row">s01</th><td>10.80.0.11</td><td>10.80.10.11</td><td>OpenStack 제어·컴퓨트, Cinder, Prometheus·Grafana</td></tr>
+<tr><th scope="row">s02</th><td>10.80.0.12</td><td>10.80.10.12</td><td>측정 VM, RBD·S3 클라이언트, 게스트용 로컬 공간</td></tr>
+<tr><th scope="row">s03</th><td>10.80.0.13</td><td>10.80.10.13</td><td>MON, MGR, RGW, 빈 OSD 디스크</td></tr>
+<tr><th scope="row">s04</th><td>10.80.0.14</td><td>10.80.10.14</td><td>MON, MGR, 빈 OSD 디스크</td></tr>
+<tr><th scope="row">s05</th><td>10.80.0.15</td><td>10.80.10.15</td><td>MON, 빈 OSD 디스크</td></tr>
+</tbody></table></div>
+<ul>
+  <li>관리망과 Ceph 클라이언트망은 각각 <code>/24</code>다. 이 실습에서는 OSD 복제도 Ceph 클라이언트망을 사용한다. OpenStack 관리 VIP <code>10.80.0.19</code>는 어느 장비에도 미리 할당하지 않는다.</li>
+  <li>S01·S02에 세 번째 NIC를 달아 같은 Provider L2 망에 연결한다. 예시는 <code>10.80.20.0/24</code>, 게이트웨이 <code>10.80.20.1</code>, VM 할당 범위 <code>.100~.149</code>다. 게이트웨이에서 관리망과 VM 사이의 라우팅, 게스트의 외부 패키지 다운로드, DNS가 가능해야 한다. Provider NIC에는 호스트 IP·DHCP를 설정하지 않는다. 스위치나 가상 스위치에서 두 포트의 VLAN과 게스트 MAC 전달을 확인한다.</li>
+  <li>S01·S02는 Kolla 시작 조건인 노드당 메모리 8 GB·디스크 40 GB를 하한으로 삼고, 컨테이너 이미지와 VM을 위한 여유 공간을 둔다. S03~S05에는 OS와 별도로 빈 디스크 한 개씩을 연결한다. 5개 노드를 한 물리 호스트에 VM으로 만들면 S01·S02에서 중첩 가상화가 필요하고, 디스크 결과는 실습 VM의 측정값으로 기록한다.</li>
+</ul>
+<p>각 노드의 관리 IP와 호스트명을 설정한다. 아래 Netplan은 <strong>S01 예시</strong>다. <code>ip -br link</code>로 NIC 이름을 확인하고 IP·게이트웨이·DNS를 현장 값으로 바꾼다. 콘솔에서 기존 <code>/etc/netplan/</code> 설정을 확인해 중복된 NIC 정의를 정리하고 아래 내용을 적용한다. S02는 주소를 바꾸고, S03~S05는 Provider NIC 항목을 뺀다. <a href="https://netplan.readthedocs.io/en/latest/examples/">Netplan 설정 예시</a> · <a href="https://docs.openstack.org/kolla-ansible/2026.1/user/quickstart.html">Kolla 시스템 요구 사항</a></p>
+<pre tabindex="0"><code data-lang="yaml"># /etc/netplan/60-mini-cloud.yaml · s01 예시
+network:
+  version: 2
+  ethernets:
+    eno1:
+      dhcp4: false
+      addresses: [10.80.0.11/24]
+      routes:
+        - to: default
+          via: 10.80.0.1
+      nameservers:
+        addresses: [10.80.0.1]
+    eno2:
+      dhcp4: false
+      addresses: [10.80.10.11/24]
+    eno3:
+      dhcp4: false
+      dhcp6: false
+      accept-ra: false
+      optional: true</code></pre>
+<pre tabindex="0"><code data-lang="bash">sudo chmod 600 /etc/netplan/60-mini-cloud.yaml
+sudo netplan generate
+sudo netplan try
+ip -br address
+hostname -s</code></pre>
+<p><code>hostname -s</code>가 표와 다르면 해당 노드에서 <code>sudo hostnamectl set-hostname s01</code>처럼 변경한다. 다섯 노드의 <code>/etc/hosts</code> 또는 내부 DNS에 표의 <strong>관리 IP</strong>로 호스트명을 등록한다. 아래 명령은 S01·S02·S03에서 각각 실행해 필요한 SSH 키를 등록한다. 처음 접속할 때는 대상 호스트의 SSH 지문을 콘솔과 대조한다.</p>
+<pre tabindex="0"><code data-lang="bash">test -f ~/.ssh/id_ed25519.pub || ssh-keygen -t ed25519
+
+# s01에서 실행
+for host in s01 s02 s03; do ssh-copy-id "lab@$host"; done
+
+# s02에서 실행
+ssh-copy-id lab@s03
+
+# s03에서 실행
+for host in s04 s05; do ssh-copy-id "lab@$host"; done</code></pre>
+<p>Kolla와 cephadm의 원격 설치 계정에는 비대화형 sudo가 필요하다. 이 실습 전용 노드에서만 각 노드의 콘솔로 <code>sudo visudo -f /etc/sudoers.d/90-mini-cloud</code>을 열고 <code>lab ALL=(ALL) NOPASSWD: ALL</code> 한 줄을 추가한다. 키 기반 로그인을 사용하는 관리망에서 진행한다. S01에서 다음을 확인한다.</p>
+<pre tabindex="0"><code data-lang="bash">for host in s01 s02 s03; do ssh -n "lab@$host" 'hostname -s &amp;&amp; sudo -n true'; done
+ping -c 2 10.80.10.13
+ip route get 10.80.10.13
+getent hosts s01 s02 s03</code></pre>
+<p>다른 노드에서도 같은 방식으로 확인한다. 원격에서 명령만 실행하는 <code>ssh -n</code>은 셸 스크립트의 다음 줄이 SSH 표준 입력으로 넘어가는 것을 막는다. S01·S02에서 <code>ping -c 2 -M do -s 1472 10.80.10.13</code>으로 IPv4 MTU 1500 경로를 점검할 수 있다. 작은 ping은 통과하고 이 크기에서만 실패하면 실제 인터페이스·스위치 MTU를 대조한다. ICMP가 제한된 환경에서는 해당 서비스에 접속해서 경로를 확인한다.</p>
+<p><strong>통과 기준.</strong> SSH와 <code>sudo -n true</code>가 성공한다. S01·S02에서 Ceph망으로 S03~S05에 닿고, 저장 노드끼리도 양쪽 망에서 통신한다. 하나라도 실패하면 인터페이스 이름, 주소, 스위치 VLAN, 방화벽부터 확인한다.</p>
+
+<h2 id="local">2. fio · SSD 상태 도구 · KVM 익히기</h2>
+<h3>fio와 SSD 상태 도구 설치</h3>
+<p><strong>Ubuntu 한 대 또는 S03~S05.</strong> 먼저 홈 디렉터리에 새 시험 파일을 만들어 읽기·쓰기를 실습한다. <code>findmnt</code>로 어느 파일시스템에서 시험하는지 확인한다. 이 결과는 그 파일시스템의 시험값이다.</p>
+<pre tabindex="0"><code data-lang="bash">sudo apt install -y fio nvme-cli smartmontools
+fio --version
+nvme version
+smartctl --version
+sudo nvme list
+sudo smartctl --scan-open
+lsblk -e7 -o NAME,PATH,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL,SERIAL
+
+mkdir -p ~/mini-cloud-results
+cd ~/mini-cloud-results
+findmnt -T "$PWD"
+date -u +%FT%TZ &gt; local-start-utc.txt
+fio --name=local-file --filename=local-fio.bin --size=256M \
+  --rw=randrw --rwmixread=70 --bs=4k --ioengine=libaio --iodepth=8 \
+  --direct=1 --time_based --runtime=15 --group_reporting \
+  --output-format=json --output=local-fio.json
+jq '.jobs[0] | {error, read_iops: .read.iops, write_iops: .write.iops}' local-fio.json</code></pre>
+<p>물리 SSD의 Bare Metal 읽기는 <strong>Ceph 편입 전</strong> 빈 DUT에서만 실행한다. <code>by-id</code>의 전체 디스크를 선택하고 <code>lsblk</code>의 모델·일련번호를 실물과 대조한다. 가상 디스크로 명령을 연습한다면 <a href="#before">0단계의 장치 식별</a>로 확인한 경로를 사용한다. 쓰기 기준값이 필요한 실제 측정은 DUT와 데이터 삭제 범위를 승인한 뒤 별도 시험 조건에 따라 진행한다. <a href="https://fio.readthedocs.io/en/latest/fio_doc.html">fio 사용법</a> · <a href="../measurements/#matrix">프로젝트 시험 조건</a></p>
+<pre tabindex="0"><code data-lang="bash">read -r -p '확인한 빈 시험 디스크의 장치 경로: ' DUT
+lsblk -o NAME,PATH,TYPE,SIZE,FSTYPE,MOUNTPOINTS,MODEL,SERIAL "$DUT"</code></pre>
+<p>물리 SSD의 상태는 <code>sudo smartctl -a "$DUT"</code>로 확인한다. 물리 NVMe라면 <code>sudo nvme smart-log "$DUT"</code>도 실행할 수 있다. 일반 가상 디스크에서는 <code>smartctl</code>이 <code>Unable to detect device type</code>을 표시할 수 있다. 이때 SSD 상태가 확인된 것으로 기록하지 않는다. 표시된 디스크가 맞고 OS·마운트·Ceph 사용이 없으면 읽기 시험을 실행한다.</p>
+<pre tabindex="0"><code data-lang="bash">sudo fio --readonly --name=bare-read --filename="$DUT" \
+  --rw=read --bs=1M --size=256M --ioengine=libaio --direct=1 --iodepth=8 \
+  --output-format=json &gt; ~/mini-cloud-results/bare-read.json</code></pre>
+<p><strong>통과 기준.</strong> <code>jq '.jobs[0].error' ~/mini-cloud-results/bare-read.json</code>이 <code>0</code>을 출력한다. 실습 VM에 물리 NVMe를 넘기지 않았다면 <code>nvme list</code>에 장치가 없을 수 있다.</p>
+
+<h3>별도 Ubuntu 한 대에서 KVM·QEMU·libvirt 확인</h3>
+<p>단독 실습 호스트에서만 호스트 libvirt를 설치한다. 전체 구축의 S01·S02에서는 <code>/dev/kvm</code>만 확인하고 6단계에서 Kolla가 Nova용 libvirt를 컨테이너로 배치하게 둔다. 두 노드에서 <code>/dev/kvm</code>이 없으면 BIOS/UEFI의 VT-x·AMD-V 또는 상위 하이퍼바이저의 중첩 가상화 설정을 먼저 확인한다. <a href="https://ubuntu.com/server/docs/how-to/virtualisation/libvirt/">Ubuntu libvirt 설치</a></p>
+<pre tabindex="0"><code data-lang="bash">ls -l /dev/kvm
+# 아래 세 줄은 별도 Ubuntu 한 대에서만
+sudo apt install -y qemu-kvm libvirt-daemon-system libvirt-clients
+sudo virt-host-validate qemu
+sudo virsh -c qemu:///system list --all</code></pre>
+<p><strong>통과 기준.</strong> KVM 가속 관련 항목이 통과하고 <code>virsh</code>가 VM 목록을 보여 준다. 처음에는 목록이 비어 있다. 장치 패스스루나 보안 게스트 기능을 쓰지 않는 실습이라면 IOMMU·Secure Guest의 <code>WARN</code>과 하드웨어 가상화 항목의 결과를 구분해 확인한다. 전체 구축의 VM 생성은 6단계에서 확인한다.</p>
+
+<h2 id="ceph">3. cephadm 설치와 Ceph 클러스터 만들기</h2>
+<p><strong>S03~S05.</strong> Ceph 데몬을 실행할 Podman과 OSD 준비에 필요한 LVM을 설치한다. 아래 Ceph APT 저장소 등록은 S03과 RBD 클라이언트인 S02에서 실행한다. 새 실습 노드 기준이다. <a href="https://docs.ceph.com/en/tentacle/cephadm/install/">cephadm 필수 구성과 부트스트랩</a> · <a href="https://download.ceph.com/debian-tentacle/dists/noble/">Ceph Tentacle Noble 저장소</a></p>
+<pre tabindex="0"><code data-lang="bash"># s03~s05
+sudo apt install -y podman lvm2
+sudo podman info &gt; /dev/null
+
+# s03과 s02
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/ceph.asc https://download.ceph.com/keys/release.asc
+printf '%s\n' 'deb [signed-by=/etc/apt/keyrings/ceph.asc] https://download.ceph.com/debian-tentacle/ noble main' \
+  | sudo tee /etc/apt/sources.list.d/ceph-tentacle.list
+sudo apt update
+apt-cache policy cephadm ceph-common</code></pre>
+<p><strong>S03.</strong> Tentacle이 후보 버전인 것을 확인하고 설치한다. <code>--mon-ip</code>에는 S03의 Ceph망 주소를 넣는다. Prometheus와 Grafana는 S01에 따로 설치한다.</p>
+<pre tabindex="0"><code data-lang="bash">sudo apt install -y cephadm ceph-common
+sudo cephadm version
+sudo cephadm bootstrap --mon-ip 10.80.10.13 --ssh-user lab \
+  --skip-monitoring-stack --skip-dashboard
+sudo ceph -s</code></pre>
+<p>S03의 <code>ceph.pub</code>는 공개 키다. 이를 S04·S05에 등록한 뒤 관리 IP로 두 노드를 추가한다. MON은 Ceph망에서 통신한다. <a href="https://docs.ceph.com/en/tentacle/cephadm/host-management/">cephadm 호스트 등록</a></p>
+<pre tabindex="0"><code data-lang="bash">sudo cat /etc/ceph/ceph.pub &gt; ~/mini-cloud-ceph.pub
+ssh-copy-id -f -i ~/mini-cloud-ceph.pub lab@s04
+ssh-copy-id -f -i ~/mini-cloud-ceph.pub lab@s05
+sudo ceph orch host add s04 10.80.0.14
+sudo ceph orch host add s05 10.80.0.15
+sudo ceph orch apply mon --placement='3 s03 s04 s05'
+sudo ceph orch apply mgr --placement='2 s03 s04'
+sudo ceph orch host ls
+sudo ceph orch device ls --wide --refresh</code></pre>
+<p><strong>이 단계부터 디스크에 쓴다.</strong> 저장 노드별 <code>lsblk</code>와 장치 목록을 대조하고 <code>Available: Yes</code>인 빈 디스크 한 개씩을 선택한다. 물리 디스크는 일련번호로, 일련번호가 없는 가상 디스크는 <a href="#before">0단계의 장치 식별</a>로 확인한다. 동일 장치의 Ceph 목록 <code>PATH</code> 값을 S03 터미널에 입력한다. 한 노드에서 편입이 확인된 뒤 다음 노드로 넘어간다. <code>Available: No</code>면 <code>--wide</code>에 표시된 거절 사유부터 읽는다. 원인을 모르면 <code>zap</code>이나 <code>wipefs -a</code>로 서명을 지우지 않는다.</p>
+<pre tabindex="0"><code data-lang="bash"># s03에서 입력을 한 노드씩 확인하며 실행
+read -r -p 's03 빈 OSD 디스크 경로: ' OSD_S03 &amp;&amp;
+  [[ "$OSD_S03" == /dev/?* ]] &amp;&amp; sudo ceph orch daemon add osd "s03:$OSD_S03"
+read -r -p 's04 빈 OSD 디스크 경로: ' OSD_S04 &amp;&amp;
+  [[ "$OSD_S04" == /dev/?* ]] &amp;&amp; sudo ceph orch daemon add osd "s04:$OSD_S04"
+read -r -p 's05 빈 OSD 디스크 경로: ' OSD_S05 &amp;&amp;
+  [[ "$OSD_S05" == /dev/?* ]] &amp;&amp; sudo ceph orch daemon add osd "s05:$OSD_S05"
+
+sudo ceph -s
+sudo ceph health detail
+sudo ceph osd tree
+sudo ceph osd crush rule dump replicated_rule</code></pre>
+<p><strong>통과 기준.</strong> MON 3개가 quorum에 있고 MGR은 active 1개·standby 1개다. OSD는 3개 모두 <code>up</code>·<code>in</code>이고 서로 다른 호스트에 있다. CRUSH 규칙의 <code>chooseleaf</code>가 <code>host</code>를 사용하는지 확인한다. <code>HEALTH_WARN</code>이 남으면 <code>ceph health detail</code>의 원인을 처리한 뒤 쓰기 시험을 진행한다. <a href="https://docs.ceph.com/en/tentacle/cephadm/services/osd/">OSD 장치 선택과 편입</a></p>
+
+<h2 id="rbd">4. S02에서 RBD 블록 저장소 시험</h2>
+<p><strong>S03.</strong> RBD 벤치마크 전용 풀과 계정을 만든다. <code>size=3</code>은 사본 세 개, <code>min_size=2</code>는 I/O를 허용하는 최소 사본 수다.</p>
+<pre tabindex="0"><code data-lang="bash">sudo ceph osd pool create rbd-lab
+sudo ceph osd pool set rbd-lab size 3
+sudo ceph osd pool set rbd-lab min_size 2
+sudo rbd pool init rbd-lab
+sudo ceph auth get-or-create client.rbdlab \
+  mon 'profile rbd' osd 'profile rbd pool=rbd-lab' mgr 'profile rbd pool=rbd-lab' \
+  -o /etc/ceph/ceph.client.rbdlab.keyring
+sudo ceph -s</code></pre>
+<p><strong>S02 호스트.</strong> 3단계에서 등록한 저장소의 <code>ceph-common</code>을 설치한다. 이 계정은 시험 풀에만 접근한다.</p>
+<pre tabindex="0"><code data-lang="bash">sudo apt install -y ceph-common
+install -d -m 700 ~/mini-cloud-ceph
+cd ~/mini-cloud-ceph
+umask 077
+ssh -n lab@s03 'sudo -n ceph config generate-minimal-conf' &gt; ceph.conf
+ssh -n lab@s03 'sudo -n ceph auth get client.rbdlab' &gt; ceph.client.rbdlab.keyring
+test -s ceph.conf &amp;&amp; test -s ceph.client.rbdlab.keyring
+
+rbd_lab() { rbd -c "$HOME/mini-cloud-ceph/ceph.conf" --id rbdlab \
+  --keyring "$HOME/mini-cloud-ceph/ceph.client.rbdlab.keyring" "$@"; }
+mkdir -p ~/mini-cloud-results
+rbd_lab create rbd-lab/run01 --size 1024
+rbd_lab info rbd-lab/run01
+rbd_lab bench --io-type write --io-pattern seq --io-size 1M \
+  --io-threads 4 --io-total 256M rbd-lab/run01 &gt; ~/mini-cloud-results/rbd-write.txt
+rbd_lab bench --io-type read --io-pattern seq --io-size 1M \
+  --io-threads 4 --io-total 256M rbd-lab/run01 &gt; ~/mini-cloud-results/rbd-read.txt
+tail ~/mini-cloud-results/rbd-read.txt</code></pre>
+<p><strong>통과 기준.</strong> <code>rbd info</code>에 1 GiB 이미지가 표시되고, 두 <code>bench</code>의 처리량이 기록된다. 권한 오류는 계정·키 파일·풀 이름을 확인한다. 연결이 멈추면 <code>ceph.conf</code>의 MON 주소와 S02의 Ceph망 경로를 확인한다. <a href="https://docs.ceph.com/en/tentacle/man/8/rbd/">RBD CLI와 bench 옵션</a></p>
+
+<h2 id="s3">5. RGW 설치, S3 PUT·GET과 Warp 시험</h2>
+<p><strong>S03.</strong> RGW를 포트 <code>8080</code>에서 실행한다. <a href="https://docs.ceph.com/en/tentacle/cephadm/services/rgw/">Ceph RGW 배치</a></p>
+<pre tabindex="0"><code data-lang="bash">sudo ceph orch apply rgw mini-s3 --placement='1 s03' --port=8080
+sudo ceph orch ps --service-name rgw.mini-s3 --refresh</code></pre>
+<p>등록 직후 <code>No daemons reported</code>가 보이면 마지막 상태 확인 명령만 다시 실행한다. RGW가 <code>running</code>이 된 뒤 별도 S3 계정을 생성한다. 출력 파일에는 키가 들어 있으므로 본인만 읽을 수 있게 둔다.</p>
+<pre tabindex="0"><code data-lang="bash">umask 077
+sudo cephadm shell -- radosgw-admin user create --uid=ssd-lab --display-name='Mini Cloud SSD lab' \
+  &gt; ~/mini-cloud-rgw-user.json</code></pre>
+<p><strong>S02 호스트.</strong> AWS CLI는 실습용 RGW에 S3 명령을 보내는 클라이언트다. AWS 계정은 필요 없다. <code>curl</code>의 <code>403</code>은 인증 전 응답일 수 있다. 먼저 HTTP 응답을 확인하고, 아래 <code>aws configure</code> 질문에 S03의 사용자 JSON 중 <code>keys</code>에 있는 <code>access_key</code>와 <code>secret_key</code>를 입력한다. Region은 <code>us-east-1</code>, output은 <code>json</code>을 입력한다. <a href="https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html">AWS CLI v2 Ubuntu 설치</a></p>
+<pre tabindex="0"><code data-lang="bash">curl -sS -o /dev/null -w '%{http_code}\n' http://10.80.10.13:8080/
+sudo apt install -y unzip
+workdir=$(mktemp -d)
+cd "$workdir"
+curl -fLO https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+unzip -q awscli-exe-linux-x86_64.zip
+sudo ./aws/install
+aws --version
+umask 077
+aws configure --profile mini-rgw
+aws configure set s3.addressing_style path --profile mini-rgw
+
+cd ~/mini-cloud-results
+s3_lab() { aws --profile mini-rgw --endpoint-url http://10.80.10.13:8080 "$@"; }
+dd if=/dev/urandom of=sample.bin bs=1M count=1 status=none
+s3_lab s3 mb s3://ssd-test
+s3_lab s3 cp sample.bin s3://ssd-test/run01/sample.bin
+s3_lab s3 cp s3://ssd-test/run01/sample.bin sample-downloaded.bin
+cmp sample.bin sample-downloaded.bin &amp;&amp; sha256sum sample.bin sample-downloaded.bin</code></pre>
+<p>같은 호스트에서 Warp를 설치한다. Warp는 시험 버킷을 비울 수 있으므로 PUT·GET 확인에 쓴 <code>ssd-test</code>와 별도로 실행 시각이 포함된 새 버킷을 사용한다. <a href="https://github.com/minio/warp/releases/tag/v1.8.2">Warp 1.8.2 다운로드</a> · <a href="https://github.com/minio/warp">Warp 설정과 버킷 동작</a></p>
+<pre tabindex="0"><code data-lang="bash">workdir=$(mktemp -d)
+cd "$workdir"
+warp_url=https://dl.min.io/aistor/warp/release/linux-amd64/archive
+curl -fLO "$warp_url/warp_1.8.2_amd64.deb"
+curl -fLO "$warp_url/warp_1.8.2_amd64.deb.sha256sum"
+sha256sum -c warp_1.8.2_amd64.deb.sha256sum &amp;&amp; sudo apt install -y ./warp_1.8.2_amd64.deb
+warp --version
+warp mixed --help
+
+cd ~/mini-cloud-results
+export WARP_HOST=10.80.10.13:8080 WARP_REGION=us-east-1
+WARP_ACCESS_KEY=$(aws configure get aws_access_key_id --profile mini-rgw)
+WARP_SECRET_KEY=$(aws configure get aws_secret_access_key --profile mini-rgw)
+export WARP_ACCESS_KEY WARP_SECRET_KEY
+set -o pipefail
+WARP_BUCKET="warp-ssd-lab-$(date -u +%Y%m%d-%H%M%S)"
+warp mixed --bucket "$WARP_BUCKET" --duration 20s \
+  --concurrent 4 --objects 20 --obj.size 1MiB 2&gt;&amp;1 | tee warp-mixed.txt
+unset WARP_ACCESS_KEY WARP_SECRET_KEY</code></pre>
+<p><strong>통과 기준.</strong> <code>cmp</code>가 성공하고 두 SHA-256 값이 같다. Warp에서 작업별 요청 수와 처리량이 출력된다. 결과 폴더에 Warp 원본과 로그를 보관하며 RGW 사용자 JSON과 AWS 자격 증명 파일은 공유하지 않는다.</p>
+
+<h2 id="openstack">6. Kolla-Ansible로 OpenStack 설치와 VM 부팅</h2>
+<p><strong>S01.</strong> S01·S02의 <code>/dev/kvm</code>과 Provider NIC를 확인한다. Kolla-Ansible이 Docker와 OpenStack 컨테이너를 설치한다. 처음에는 Keystone, Glance, Neutron, Nova·Placement, Horizon을 올리고 부팅을 확인한 다음 Cinder를 연결한다. <a href="https://docs.openstack.org/kolla-ansible/2026.1/user/quickstart.html">Kolla 설치 순서</a> · <a href="https://docs.openstack.org/kolla-ansible/2026.1/user/multinode.html">멀티노드 배포</a></p>
+<pre tabindex="0"><code data-lang="bash">sudo apt install -y python3-dev python3-venv libffi-dev gcc libssl-dev libdbus-glib-1-dev
+mkdir -p ~/mini-cloud-openstack
+cd ~/mini-cloud-openstack
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -U pip
+python -m pip install 'git+https://opendev.org/openstack/kolla-ansible@stable/2026.1'
+kolla-ansible install-deps
+ansible --version
+kolla-ansible --version
+
+sudo install -d -m 0700 -o "$USER" /etc/kolla
+cp -r .venv/share/kolla-ansible/etc_examples/kolla/. /etc/kolla/
+cp .venv/share/kolla-ansible/ansible/inventory/multinode ./inventory
+kolla-genpwd
+chmod 600 /etc/kolla/passwords.yml</code></pre>
+<p><code>nano ~/mini-cloud-openstack/inventory</code>로 열어 파일 첫 부분의 그룹만 아래처럼 바꾼다. <code>[baremetal:children]</code>을 포함한 아래쪽 기본 서비스 그룹은 유지한다.</p>
+<pre tabindex="0"><code data-lang="ini">[control]
+s01 ansible_user=lab
+
+[network]
+s01
+
+[compute]
+s01
+s02 ansible_user=lab
+
+[monitoring]
+s01
+
+[storage]
+s01
+
+[deployment]
+localhost ansible_connection=local</code></pre>
+<p><code>nano /etc/kolla/globals.yml</code>로 열어 아래 값을 설정한다. 예시는 두 호스트의 관리 NIC가 <code>eno1</code>, Provider NIC가 <code>eno3</code>이다. 다른 이름을 쓰면 맞는 이름을 넣는다. 두 호스트의 NIC 이름이 다르면 <a href="https://docs.openstack.org/kolla-ansible/2026.1/reference/networking/neutron.html">Neutron 네트워크 문서</a>에 따라 인터페이스 값을 호스트별로 지정한다.</p>
+<pre tabindex="0"><code data-lang="yaml">kolla_base_distro: "ubuntu"
+openstack_release: "2026.1"
+kolla_internal_vip_address: "10.80.0.19"
+network_interface: "eno1"
+neutron_external_interface: "eno3"
+neutron_plugin_agent: "openvswitch"
+enable_neutron_provider_networks: true
+nova_compute_virt_type: "kvm"
+glance_backend_file: true
+glance_backend_ceph: false
+nova_backend_ceph: false
+enable_horizon: true
+enable_cinder: false
+enable_cinder_backup: false</code></pre>
+<p>별도 단일 호스트 실습에서 RGW와 Horizon을 같은 Ubuntu에 올리면 두 서비스가 TCP 8080을 사용할 수 있다. <code>sudo ss -ltnp 'sport = :8080'</code>으로 확인하고, RGW가 사용 중이면 <code>globals.yml</code>에 <code>horizon_listen_port: "18080"</code>처럼 비어 있는 Horizon 내부 포트를 지정한다. 이 변경은 HAProxy 앞쪽의 Horizon 접속 주소에 영향을 주지 않는다. 5대 예시에서는 RGW가 S03에, Horizon이 S01에 있다.</p>
+<p>아래에서는 <code>bootstrap-servers</code>, <code>prechecks</code>, <code>pull</code>, <code>deploy</code>를 하나씩 실행한다. 이전 명령이 성공했을 때 다음 명령을 실행한다. Ubuntu APT로 설치된 Docker SDK와 D-Bus 모듈을 사용하도록 대상 Python을 <code>/usr/bin/python3</code>로 지정한다. 이 실습에서 사용하는 기본 <code>quay.io/openstack.kolla</code> 이미지는 시험용이므로 사전 검사에 <code>--use-test-images</code>를 넣는다. 운영 배포에서는 검토한 이미지를 별도 레지스트리에 준비한 뒤 해당 레지스트리와 태그로 설정한다. <a href="https://docs.openstack.org/kolla-ansible/2026.1/user/virtual-environments.html">Kolla 배포 도구와 대상 Python 환경</a> · <a href="https://docs.openstack.org/kolla-ansible/2026.1/user/multinode.html#deploy-a-registry">Kolla 이미지 레지스트리</a></p>
+<pre tabindex="0"><code data-lang="bash">cd ~/mini-cloud-openstack
+source .venv/bin/activate
+ansible-inventory -i inventory --graph
+ansible -i inventory 'control:compute' -b -m ping
+kolla-ansible bootstrap-servers -i inventory
+kolla-ansible prechecks -i inventory --use-test-images \
+  -e ansible_python_interpreter=/usr/bin/python3
+kolla-ansible pull -i inventory -e ansible_python_interpreter=/usr/bin/python3
+kolla-ansible deploy -i inventory -e ansible_python_interpreter=/usr/bin/python3
+kolla-ansible post-deploy -i inventory
+chmod 600 /etc/kolla/clouds.yaml
+python -m pip install python-openstackclient \
+  -c https://releases.openstack.org/constraints/upper/2026.1
+export OS_CLIENT_CONFIG_FILE=/etc/kolla/clouds.yaml OS_CLOUD=kolla-admin
+openstack catalog list
+openstack compute service list --service nova-compute
+openstack network agent list</code></pre>
+<p><code>prechecks</code>나 <code>pull</code>이 실패하면 해당 원인을 해결하고 성공을 확인한 뒤 배포한다. 두 컴퓨트가 <code>up</code>이면 VM을 올린다. 아래는 전용 Provider 망을 직접 연결하는 구성이다. DNS는 <code>10.80.20.1</code>에서 응답한다고 가정하고 SSH는 관리망 <code>10.80.0.0/24</code>에서만 받도록 설정한다. 실제 게이트웨이·DNS·관리 대역으로 바꾼다. <a href="https://docs.openstack.org/kolla-ansible/2026.1/reference/networking/neutron.html">Provider 브리지와 physnet</a> · <a href="https://docs.openstack.org/python-openstackclient/2026.1/cli/command-objects/server.html">VM 생성과 호스트 지정</a></p>
+<pre tabindex="0"><code data-lang="bash">openstack network create --provider-network-type flat \
+  --provider-physical-network physnet1 mini-provider
+openstack subnet create --network mini-provider --subnet-range 10.80.20.0/24 \
+  --allocation-pool start=10.80.20.100,end=10.80.20.149 \
+  --gateway 10.80.20.1 --dns-nameserver 10.80.20.1 mini-provider-v4
+openstack security group create mini-ssh
+openstack security group rule create --protocol tcp --dst-port 22 \
+  --remote-ip 10.80.0.0/24 mini-ssh
+openstack keypair create --public-key ~/.ssh/id_ed25519.pub mini-lab
+
+image_url=https://cloud-images.ubuntu.com/noble/current
+curl -fLO "$image_url/noble-server-cloudimg-amd64.img"
+curl -fLO "$image_url/SHA256SUMS"
+grep 'noble-server-cloudimg-amd64.img$' SHA256SUMS | sha256sum -c -</code></pre>
+<p>이미지 검사에서 <code>OK</code>가 나온 다음 업로드한다.</p>
+<pre tabindex="0"><code data-lang="bash">openstack image create ubuntu-noble-lab --disk-format qcow2 --container-format bare \
+  --file noble-server-cloudimg-amd64.img
+openstack flavor create --ram 2048 --disk 12 --vcpus 2 mini.vm
+
+openstack --os-compute-api-version 2.74 server create \
+  --image ubuntu-noble-lab --flavor mini.vm --network mini-provider \
+  --key-name mini-lab --security-group mini-ssh --use-config-drive \
+  --host s02 --wait mini-ssd-vm
+openstack server show mini-ssd-vm -c status -c addresses -c OS-EXT-SRV-ATTR:host
+openstack console log show --lines 25 mini-ssd-vm
+read -r -p 'VM의 Provider IP: ' VM_IP
+ssh "ubuntu@$VM_IP"</code></pre>
+<p><strong>통과 기준.</strong> VM은 <code>ACTIVE</code>이고 호스트가 <code>s02</code>다. <code>--host</code>는 서비스 목록에 나온 정확한 호스트명으로 지정한다. <code>ubuntu</code>로 SSH 접속해 <code>sudo apt update</code>까지 확인한다. SSH가 안 되면 콘솔 로그, Provider 게이트웨이, DHCP, 보안 그룹과 NIC의 VLAN을 확인한다. Horizon은 관리망의 <code>http://10.80.0.19/</code>에서 확인할 수 있다.</p>
+
+<h2 id="cinder">7. Cinder 볼륨을 Ceph에 만들고 VM에 연결</h2>
+<aside class="callout"><p><strong>키링 형식을 읽을 수 있는 클라이언트부터 확인한다.</strong> Ceph Tentacle 20.2.5가 만든 <code>aes256k</code> 키를 이번 실습의 Kolla ARM64 이미지에 들어 있던 Ceph 20.2.0 라이브러리가 읽지 못했다. 호스트의 <code>rbd</code>가 성공해도 Cinder 컨테이너에서는 <code>Malformed input</code>이나 <code>RADOS I/O error</code>가 뜰 수 있다. Cinder 볼륨 서비스와 두 컴퓨트의 Nova/libvirt 이미지에 Tentacle 20.2.4 이상을 지원하는 확정 이미지를 준비하고 <code>rbd --version</code>을 확인한다. 로그를 공유할 때는 키링 오류 줄에 키 값이 포함될 수 있으므로 먼저 가린다. <a href="https://docs.ceph.com/en/latest/security/CVE-2025-30156/">CephX 키 형식 보안 업데이트</a></p></aside>
+<details class="design-details">
+<summary>구형 Kolla 이미지에 Ceph 클라이언트 업데이트 적용</summary>
+<p><strong>S01.</strong> 승인된 이미지가 아직 구형 Ceph 라이브러리를 포함한다면 Kolla Ubuntu 이미지를 기반으로 아래처럼 새 태그를 만든다. 이 예시는 6단계에 사용한 이미지와 Ceph 20.2.5 패키지를 사용한다. 동일 배포의 두 컴퓨트 노드에는 같은 이미지 태그를 준비한다. <a href="https://docs.openstack.org/kolla/2026.1/admin/image-building.html">Kolla 이미지 빌드</a></p>
+<pre tabindex="0"><code data-lang="bash">(
+  set -eu
+  case "$(dpkg --print-architecture)" in
+    amd64) base_tag=2026.1-ubuntu-noble ;;
+    arm64) base_tag=2026.1-ubuntu-noble-aarch64 ;;
+    *) printf '%s\n' '이 예시는 amd64와 arm64용입니다.' &gt;&amp;2; exit 1 ;;
+  esac
+  build_dir=$(mktemp -d)
+  cd "$build_dir"
+  cat &gt; Dockerfile &lt;&lt;'DOCKERFILE'
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+USER root
+ARG CEPH_VERSION=20.2.5-1noble
+RUN set -eu; \
+    install -d -m 0755 /etc/apt/keyrings; \
+    curl -fsSL https://download.ceph.com/keys/release.asc -o /etc/apt/keyrings/ceph.asc; \
+    printf '%s\n' 'deb [signed-by=/etc/apt/keyrings/ceph.asc] https://download.ceph.com/debian-tentacle/ noble main' \
+      &gt; /etc/apt/sources.list.d/ceph-tentacle.list; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      "ceph-common=$CEPH_VERSION" "librados2=$CEPH_VERSION" "librbd1=$CEPH_VERSION" \
+      "python3-rados=$CEPH_VERSION" "python3-rbd=$CEPH_VERSION"; \
+    rm -rf /var/lib/apt/lists/*
+ARG RUNTIME_USER=root
+USER ${RUNTIME_USER}
+DOCKERFILE
+  for component in cinder-volume nova-compute nova-libvirt; do
+    base_image="quay.io/openstack.kolla/$component:$base_tag"
+    runtime_user=$(sudo docker image inspect --format '{{.Config.User}}' "$base_image")
+    if [ -z "$runtime_user" ]; then runtime_user=root; fi
+    new_image="mini-cloud/$component:2026.1-ceph-20.2.5"
+    sudo docker build --network host --allow network.host \
+      --build-arg "BASE_IMAGE=$base_image" --build-arg "RUNTIME_USER=$runtime_user" \
+      -t "$new_image" .
+    sudo docker run --rm --network none --entrypoint /usr/bin/rbd "$new_image" --version
+  done
+)</code></pre>
+<p>패키지는 빌드 중에만 root 권한으로 설치하고 실행 사용자는 원본 이미지의 값을 적용한다. 실행 사용자까지 root로 바뀌면 Nova의 기존 공유 메모리 파일에 접근할 때 권한 오류가 날 수 있다. S02에서도 Nova 이미지 두 개를 사용할 수 있도록 내부 레지스트리에 배포하거나 아래처럼 직접 전송한다.</p>
+<pre tabindex="0"><code data-lang="bash">(
+  set -o pipefail
+  sudo docker save mini-cloud/nova-compute:2026.1-ceph-20.2.5 \
+    mini-cloud/nova-libvirt:2026.1-ceph-20.2.5 | ssh lab@s02 'sudo -n docker load'
+)</code></pre>
+<p>S01의 <code>/etc/kolla/globals.d/ceph-client-images.yml</code>에 다음처럼 설정한다. 레지스트리에 올렸다면 <code>_image</code> 값에 레지스트리 주소도 넣는다.</p>
+<pre tabindex="0"><code data-lang="yaml">cinder_volume_image: "mini-cloud/cinder-volume"
+cinder_volume_tag: "2026.1-ceph-20.2.5"
+nova_compute_image: "mini-cloud/nova-compute"
+nova_compute_tag: "2026.1-ceph-20.2.5"
+nova_libvirt_image: "mini-cloud/nova-libvirt"
+nova_libvirt_tag: "2026.1-ceph-20.2.5"</code></pre>
+<p>기존 VM의 QEMU 프로세스는 <code>nova_libvirt</code> 컨테이너를 교체한 뒤에도 구형 라이브러리를 계속 사용할 수 있다. 이 실습에서는 볼륨 연결 중 Nova 로그에 <code>blockdev-add: error connecting: Invalid argument</code>가 나타났다. 업데이트 뒤 새 시험 VM을 만들거나, 이미 켜 둔 시험 VM을 <code>openstack server stop</code>으로 끄고 <code>SHUTOFF</code>를 확인한 뒤 <code>openstack server start</code>로 다시 켠다. 서비스 중인 VM에서 이 절차는 중단을 일으킨다.</p>
+</details>
+<p><strong>S03.</strong> Cinder 전용 풀과 사용자를 만든다. <strong>S01.</strong> 배포 설정에 이 키를 넣어 Cinder와 Nova가 동일한 볼륨에 접근하게 한다. Glance·Nova의 부팅 디스크 설정은 앞 단계의 로컬 설정을 쓴다. <a href="https://docs.ceph.com/en/tentacle/rbd/rbd-openstack/">Ceph 풀과 인증 권한</a> · <a href="https://docs.openstack.org/kolla-ansible/2026.1/reference/storage/external-ceph-guide.html#cinder">Kolla의 Cinder·Nova 키링 경로</a></p>
+<pre tabindex="0"><code data-lang="bash"># s03
+sudo ceph osd pool create volumes
+sudo ceph osd pool set volumes size 3
+sudo ceph osd pool set volumes min_size 2
+sudo rbd pool init volumes
+sudo ceph auth get-or-create client.cinder \
+  mon 'profile rbd' osd 'profile rbd pool=volumes' mgr 'profile rbd pool=volumes' \
+  -o /etc/ceph/ceph.client.cinder.keyring
+sudo ceph -s</code></pre>
+<pre tabindex="0"><code data-lang="bash"># s01
+cd ~/mini-cloud-openstack
+source .venv/bin/activate
+export OS_CLIENT_CONFIG_FILE=/etc/kolla/clouds.yaml OS_CLOUD=kolla-admin
+umask 077
+mkdir -p /etc/kolla/config/{cinder/cinder-volume,nova} /etc/kolla/globals.d
+ssh -n lab@s03 'sudo -n ceph config generate-minimal-conf' &gt; ./ceph.conf.raw
+test -s ./ceph.conf.raw &amp;&amp; sed 's/^[[:blank:]]*//' ./ceph.conf.raw &gt; /etc/kolla/config/cinder/ceph.conf
+cp /etc/kolla/config/cinder/ceph.conf /etc/kolla/config/nova/ceph.conf
+ssh -n lab@s03 'sudo -n ceph auth get client.cinder' \
+  &gt; /etc/kolla/config/cinder/cinder-volume/ceph.client.cinder.keyring
+test -s /etc/kolla/config/cinder/cinder-volume/ceph.client.cinder.keyring
+cp /etc/kolla/config/cinder/cinder-volume/ceph.client.cinder.keyring \
+  /etc/kolla/config/nova/ceph.client.cinder.keyring</code></pre>
+<p><code>/etc/kolla/globals.yml</code>의 <code>enable_cinder</code>를 <code>true</code>로 바꾸고 <code>enable_cinder_backup</code>은 <code>false</code>로 둔다. <code>/etc/kolla/globals.d/cinder.yml</code>에는 다음을 넣는다.</p>
+<pre tabindex="0"><code data-lang="yaml">cinder_backend_ceph: "yes"
+ceph_cinder_pool_name: "volumes"
+ceph_cinder_user: "cinder"</code></pre>
+<pre tabindex="0"><code data-lang="bash">kolla-ansible prechecks -i inventory --use-test-images \
+  -e ansible_python_interpreter=/usr/bin/python3
+kolla-ansible deploy -i inventory -e ansible_python_interpreter=/usr/bin/python3
+openstack volume service list</code></pre>
+<p><code>cinder-volume</code>의 호스트가 <code>s01@rbd-1</code>처럼 표시되고 <strong>State가 <code>up</code></strong>일 때 볼륨을 만든다. 컨테이너가 <code>healthy</code>여도 Ceph 인증 실패로 서비스 상태는 <code>down</code>일 수 있다. 그 경우 볼륨 생성을 멈추고 <code>/var/log/kolla/cinder/cinder-volume.log</code>에서 드라이버 초기화 오류를 확인한다.</p>
+<pre tabindex="0"><code data-lang="bash">openstack volume type create --property volume_backend_name=rbd-1 mini-ceph
+openstack volume create --size 4 --type mini-ceph mini-test-volume
+openstack volume show mini-test-volume -c id -c status</code></pre>
+<p><code>available</code>이 되면 VM에 붙인다. 처음 연결할 때는 게스트에서 <code>lsblk -f</code>로 기존 장치 목록을 확인한 뒤 다음 명령을 실행한다.</p>
+<pre tabindex="0"><code data-lang="bash">openstack server add volume mini-ssd-vm mini-test-volume
+openstack volume show mini-test-volume -c id -c status -c attachments
+openstack server volume list mini-ssd-vm</code></pre>
+<p>연결 요청이 반환된 뒤 두 목록을 확인한다. Cinder가 <code>available</code>이고 연결 내역이 비어 있는데 Nova에만 연결 기록이 남거나 <code>already attached</code>가 나오면 같은 연결 요청을 반복하기 전에 두 서비스 로그를 확인한다. <code>openstack server add volume</code>의 응답만으로 게스트에 장치가 연결됐다고 판단하지 않는다.</p>
+<p><strong>게스트 VM.</strong> 상태가 <code>in-use</code>인 볼륨의 ID와 게스트 장치의 <code>SERIAL</code>을 대조한다. 장치에서 ID 앞부분만 표시될 수 있다. 연결 전후로 증가한 4 GiB 블록 장치이며 파일시스템과 마운트가 없음을 확인한다. <strong>아래 포맷 명령은 확인한 새 시험 볼륨에서 한 번만 실행한다.</strong> 이미 포맷한 시험 볼륨은 마운트 상태를 확인한 뒤 파일 시험 부분부터 진행한다.</p>
+<pre tabindex="0"><code data-lang="bash">lsblk -o NAME,PATH,SIZE,FSTYPE,MOUNTPOINTS,SERIAL
+for link_dir in /dev/disk/by-id /dev/disk/by-path; do
+  if [ -d "$link_dir" ]; then ls -l "$link_dir"/; fi
+done
+read -r -p '확인한 새 시험 볼륨의 장치 경로: ' VOLUME
+lsblk -o NAME,PATH,SIZE,FSTYPE,MOUNTPOINTS,SERIAL "$VOLUME"</code></pre>
+<pre tabindex="0"><code data-lang="bash">sudo apt install -y fio jq
+(
+  set -e
+  device=$(readlink -e -- "$VOLUME")
+  if [ ! -b "$device" ] ||
+     [ "$(lsblk -nr -o TYPE "$device")" != disk ] ||
+     [ "$(lsblk -bdno SIZE "$device")" != 4294967296 ] ||
+     [ -n "$(lsblk -nr -o FSTYPE,MOUNTPOINT "$device" | tr -d '[:space:]')" ] ||
+     findmnt --mountpoint /mnt/mini-volume &gt;/dev/null; then
+    printf '%s\n' '빈 4 GiB 시험 디스크와 마운트 경로를 다시 확인하세요.' &gt;&amp;2
+    exit 1
+  fi
+  signature=$(sudo wipefs --no-act --noheadings --output TYPE "$device")
+  if [ -n "$signature" ]; then
+    printf '%s\n' '장치에 기존 서명이 있습니다. 포맷을 중단합니다.' &gt;&amp;2
+    exit 1
+  fi
+  lsblk -o NAME,PATH,SIZE,FSTYPE,MOUNTPOINTS,SERIAL "$device"
+  printf '포맷할 장치 %s\n' "$device"
+  read -r -p '포맷하려면 위 장치 경로를 다시 입력: ' CONFIRM_DEVICE
+  [ "$CONFIRM_DEVICE" = "$device" ] || exit 1
+  sudo mkfs.ext4 "$device"
+  sudo install -d /mnt/mini-volume
+  sudo mount "$device" /mnt/mini-volume
+  findmnt --mountpoint /mnt/mini-volume
+  sudo chown "$(id -u):$(id -g)" /mnt/mini-volume
+)</code></pre>
+<p>파일을 쓰기 전에 마운트의 실제 장치가 시험 볼륨과 일치하는지 확인한다. 마운트에 실패한 채 시험하면 OS 디스크의 일반 디렉터리에 결과가 기록될 수 있다.</p>
+<pre tabindex="0"><code data-lang="bash">(
+  set -e
+  if ! selected_device=$(readlink -e -- "$VOLUME") ||
+     ! source_device=$(findmnt -n -o SOURCE --mountpoint /mnt/mini-volume) ||
+     ! mounted_device=$(readlink -e -- "$source_device") ||
+     [ "$selected_device" != "$mounted_device" ]; then
+    printf '%s\n' '시험 볼륨이 마운트되지 않았습니다. 쓰기를 중단합니다.' &gt;&amp;2
+    exit 1
+  fi
+  mkdir -p ~/mini-cloud-results
+  cd ~/mini-cloud-results
+  printf 'Mini Cloud Cinder RBD\n' &gt; original.txt
+  cp original.txt /mnt/mini-volume/sample.txt
+  sync
+  cmp original.txt /mnt/mini-volume/sample.txt
+  date -u +%FT%TZ &gt; vm-fio-start-utc.txt
+  fio --name=vm-rbd --filename=/mnt/mini-volume/fio.bin --size=256M \
+    --rw=randwrite --bs=4k --ioengine=libaio --iodepth=8 --direct=1 \
+    --time_based --runtime=30 --group_reporting --log_avg_msec=1000 \
+    --write_bw_log=vm-rbd --output-format=json --output=vm-rbd.json
+  jq '.jobs[0] | {error, write_iops: .write.iops}' vm-rbd.json
+)</code></pre>
+<p><strong>통과 기준.</strong> 볼륨이 <code>in-use</code>이고 마운트가 새 장치를 가리킨다. <code>cmp</code>와 fio가 성공하고 JSON 및 <code>vm-rbd_bw.*.log</code>가 남는다. S03에서 <code>sudo rbd ls volumes</code>로 볼륨 ID가 들어간 RBD 이미지를 확인할 수 있다. 생성은 되고 연결만 실패하면 S02의 <code>nova_compute</code> 로그, Cinder 키링과 Ceph망을 점검한다.</p>
+
+<h2 id="monitoring">8. Prometheus와 Grafana 설치</h2>
+<p><strong>Ubuntu 한 대 또는 S01.</strong> Prometheus와 node exporter를 설치해 우선 현재 호스트 CPU·디스크·네트워크를 수집한다. 전체 구축에서는 S02~S05에도 node exporter를 설치하고 Ceph MGR 지표를 추가한다. <code>9090</code>·<code>3000</code>은 관리망 또는 SSH 터널에서 접근하고, <code>9100</code>·<code>9283</code>은 수집 서버에서만 접근하게 한다. <a href="https://prometheus.io/docs/prometheus/latest/configuration/configuration/">Prometheus 설정</a> · <a href="https://docs.ceph.com/en/tentacle/mgr/prometheus/">Ceph MGR Prometheus 모듈</a></p>
+<pre tabindex="0"><code data-lang="bash"># s01 또는 단독 Ubuntu
+sudo apt install -y prometheus prometheus-node-exporter
+sudo systemctl enable --now prometheus prometheus-node-exporter
+curl -fsS http://127.0.0.1:9090/-/ready
+curl -fsS http://127.0.0.1:9100/metrics \
+  | awk '/^node_cpu_seconds_total/ &amp;&amp; !found { print; found=1 } END { if (!found) exit 1 }'</code></pre>
+<pre tabindex="0"><code data-lang="bash"># 전체 구축만 · s02~s05 각각
+sudo apt install -y prometheus-node-exporter
+sudo systemctl enable --now prometheus-node-exporter
+
+# 전체 구축만 · s03
+sudo ceph mgr module enable prometheus
+sudo ceph mgr services</code></pre>
+<p><code>ceph mgr services</code> 결과가 <code>{}</code>이면 모듈의 HTTP 서비스가 준비될 때까지 잠시 기다렸다가 상태 확인 명령을 다시 실행한다. <code>prometheus</code>에 표시된 주소에서 <code>/metrics</code>가 응답하는지 S01에서 확인한다.</p>
+<p>신규 실습 인스턴스에서 기존 <code>/etc/prometheus/prometheus.yml</code>을 백업하고 아래 구성으로 바꾼다. 처음에는 주석 그대로 로컬을 확인한다. 전체 구축에서는 S02~S05 주소와 Ceph job의 주석을 풀고, <code>ceph mgr services</code>의 활성 주소를 넣는다. MGR이 교체되면 활성 주소를 다시 확인한다. 상세 Ceph 데몬 카운터나 SSD 상태를 수집할 때는 별도 exporter 설정이 필요하다.</p>
+<pre tabindex="0"><code data-lang="bash">sudo cp --update=none /etc/prometheus/prometheus.yml /etc/prometheus/prometheus.yml.before-mini-cloud
+sudoedit /etc/prometheus/prometheus.yml</code></pre>
+<pre tabindex="0"><code data-lang="yaml">global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: node
+    static_configs:
+      - targets:
+          - 127.0.0.1:9100
+          # - 10.80.0.12:9100
+          # - 10.80.0.13:9100
+          # - 10.80.0.14:9100
+          # - 10.80.0.15:9100
+  # - job_name: ceph
+  #   static_configs:
+  #     - targets: ['10.80.10.13:9283']</code></pre>
+<pre tabindex="0"><code data-lang="bash">sudo promtool check config /etc/prometheus/prometheus.yml &amp;&amp; sudo systemctl restart prometheus
+curl -fsS 'http://127.0.0.1:9090/api/v1/targets?state=active' \
+  | jq '.data.activeTargets[] | {job: .labels.job, instance: .labels.instance, health, lastError}'</code></pre>
+<p>설정 직후에는 첫 수집 주기가 끝난 뒤 대상의 <code>health</code>를 다시 확인한다. 기존 설정에서 수집했던 시계열이 잠시 조회될 수 있으므로, 현재 설정을 점검할 때는 위 대상 목록을 사용한다.</p>
+<p>같은 호스트에 Grafana OSS를 설치한다. <a href="https://grafana.com/docs/grafana/latest/setup-grafana/installation/debian/">Grafana Ubuntu 설치</a> · <a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/">Grafana 데이터 소스 설정</a></p>
+<pre tabindex="0"><code data-lang="bash">sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/grafana.asc https://apt.grafana.com/gpg-full.key
+printf '%s\n' 'deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main' \
+  | sudo tee /etc/apt/sources.list.d/grafana.list
+sudo apt update
+sudo apt install -y grafana
+sudo systemctl enable --now grafana-server
+curl -fsS --retry 12 --retry-connrefused --retry-delay 2 --max-time 5 \
+  http://127.0.0.1:3000/api/health</code></pre>
+<p>첫 시작 때는 Grafana가 데이터베이스를 준비하는 동안 서비스가 <code>active</code>여도 포트가 아직 열리지 않을 수 있다. 위 명령이 최종적으로 실패하면 <code>sudo journalctl -u grafana-server -n 50 --no-pager</code>의 시작 오류를 확인한다.</p>
+<p>브라우저가 다른 장비에 있으면 그 장비에서 <code>ssh -N -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 lab@10.80.0.11</code>을 실행한다. 주소는 Prometheus와 Grafana를 설치한 호스트의 관리 IP로 바꾼다. <code>http://localhost:3000</code>에서 초기 계정 <code>admin</code>/<code>admin</code>으로 로그인하고 암호를 바꾼다. <strong>Connections → Data sources → Add data source → Prometheus</strong>에서 서버 URL <code>http://127.0.0.1:9090</code>을 넣고 <strong>Save &amp; test</strong>를 누른다.</p>
+<p><strong>통과 기준.</strong> <code>http://localhost:9090/targets</code>에서 구성한 대상이 <code>UP</code>이다. Grafana의 Explore에서 <code>up</code>, <code>rate(node_disk_written_bytes_total[1m])</code>을 조회한다. 전체 구축에서는 <code>ceph_health_status</code>도 조회한다. 7단계 fio를 다시 실행하고 UTC 시작 시각과 대역폭 로그의 경과 시간을 Grafana 조회 범위에 맞춘다.</p>
+
+<h2 id="finish">9. 결과를 확인하고 시험 자원 정리</h2>
+<div class="table-scroll" role="region" aria-label="시험별 완료 기준" tabindex="0"><table>
+<thead><tr><th scope="col">경로</th><th scope="col">남길 결과</th><th scope="col">실행 위치</th></tr></thead>
+<tbody>
+<tr><th scope="row">Bare Metal</th><td><code>bare-read.json</code>, 모델·펌웨어·시험 조건</td><td>Ceph 편입 전 저장 호스트</td></tr>
+<tr><th scope="row">RBD</th><td><code>rbd-write.txt</code>, <code>rbd-read.txt</code>, Ceph 상태</td><td>S02 호스트</td></tr>
+<tr><th scope="row">VM Block</th><td><code>vm-rbd.json</code>, 대역폭 로그, UTC 시각, 볼륨 ID</td><td>S02의 VM</td></tr>
+<tr><th scope="row">S3 Object</th><td>원본·다운로드 해시, <code>warp-mixed.txt</code>와 Warp 원본</td><td>S02 호스트</td></tr>
+</tbody></table></div>
+<p>VM에서 <code>sudo umount /mnt/mini-volume</code>을 실행한 뒤 S01에서 <code>openstack server remove volume mini-ssd-vm mini-test-volume</code>으로 분리한다. <code>available</code>로 돌아온 시험 볼륨과 VM은 결과를 꺼낸 뒤 필요 없을 때 각각 <code>openstack volume delete mini-test-volume</code>, <code>openstack server delete mini-ssd-vm</code>으로 삭제할 수 있다. RBD 이미지나 S3 객체를 삭제할 때도 이번 실습에서 만든 이름과 저장 필요 여부부터 확인한다.</p>
+<p>각 시험을 실행한 노드에서 결과를 모으고 도구 버전, DUT 모델·펌웨어, 링크 속도·MTU, 시험 전후 온도, 복제 상태, 블록·객체 크기, 동시성과 시간을 함께 남긴다. RBD·VM·S3 시험은 한 번에 하나씩 실행한다. OSD 복구·재배치가 진행 중이거나 디스크 공간 경고가 있으면 비교용 측정을 미룬다. 가상 디스크와 짧은 실습에서 얻은 수치는 설치 확인용으로 기록한다. <a href="../measurements/#results">SSD 시험 결과 기록표</a> · <a href="https://docs.ceph.com/en/tentacle/rados/operations/health-checks/">Ceph 상태 경고</a></p>
+
+<h2 id="troubleshooting">10. 막혔을 때 확인 순서</h2>
+<p>실패한 단계, 호스트, 명령, 시각과 첫 오류를 기록한다. 이미 생긴 자원을 확인한 뒤 실패한 부분부터 다시 실행한다. OSD 편입, 버킷 생성, VM 포맷을 처음부터 반복하기 전에 현재 상태를 확인한다.</p>
+<div class="table-scroll" role="region" aria-label="설치 및 시험 오류 대응표" tabindex="0"><table>
+<thead><tr><th scope="col">증상</th><th scope="col">확인할 것</th><th scope="col">다시 진행할 기준</th></tr></thead>
+<tbody>
+<tr><th scope="row">IP 변경 후 SSH 끊김</th><td>콘솔에서 <code>ip -br address</code>와 <code>ip route</code>를 확인한다. <code>netplan try</code>의 되돌리기 결과를 확인하고 필요하면 백업 파일을 복원한다.</td><td>새 터미널에서 SSH 접속과 기본 경로가 정상이다.</td></tr>
+<tr><th scope="row">APT·이미지 다운로드 실패</th><td><code>timedatectl</code>, DNS 조회, 프록시·방화벽, 저장소의 Ubuntu 코드명과 패키지 아키텍처를 확인한다. 인증서나 저장소 서명 검증 오류는 원인을 해결한다.</td><td><code>apt update</code> 또는 <code>kolla-ansible pull</code>이 성공한다.</td></tr>
+<tr><th scope="row">Ceph 호스트 등록 실패 또는 OSD 미인식</th><td>관리 IP에서 SSH·비대화형 sudo, <code>hostname -s</code>, Podman·LVM 상태를 확인한다. 장치는 <code>ceph orch device ls --wide --refresh</code>와 해당 노드의 <code>lsblk</code>를 대조한다.</td><td>저장 노드와 디스크가 목록에 보이고 선택한 장치가 <code>Available: Yes</code>다.</td></tr>
+<tr><th scope="row">Ceph 복제 또는 용량 경고</th><td><code>ceph health detail</code>, <code>ceph osd tree</code>, <code>ceph df</code>에서 내려간 노드·OSD, 용량과 복구 상태를 확인한다. 시험을 통과시키기 위해 복제 수를 낮추거나 경고를 숨기지 않는다.</td><td>OSD가 모두 <code>up</code>·<code>in</code>이고 시험 풀의 PG가 <code>active+clean</code>이다.</td></tr>
+<tr><th scope="row">S3 요청 타임아웃 또는 인증 실패</th><td>타임아웃이면 S02→S03의 RGW 포트와 <code>ceph orch ps</code>를 확인한다. 인증 오류면 엔드포인트, 프로필, 지역, path-style 설정과 양쪽 시계를 확인한다.</td><td>Warp를 시작하기 전에 AWS CLI의 PUT·GET과 원본 비교가 성공한다.</td></tr>
+<tr><th scope="row">Kolla 배포 실패</th><td>실패한 Ansible 태스크와 호스트를 확인한다. 그 호스트의 <code>sudo docker ps -a</code>와 <code>/var/log/kolla/</code>에서 해당 서비스 로그를 확인한다.</td><td>해당 원인을 고친 뒤 실패한 단계부터 재실행한다. 배포 전체를 지우기 전에 볼륨·VM·설정의 보존 여부를 확인한다.</td></tr>
+<tr><th scope="row">VM이 <code>ERROR</code>이거나 SSH 불가</th><td><code>ERROR</code>이면 <code>openstack server show mini-ssd-vm -c fault</code>와 Nova 로그에서 KVM·스케줄링을 확인한다. <code>ACTIVE</code>이면 콘솔 로그·DHCP·Provider VLAN·라우팅·보안 그룹을 확인한다.</td><td>VM이 S02에서 <code>ACTIVE</code>이고 관리망에서 Ubuntu 게스트에 SSH 접속된다.</td></tr>
+<tr><th scope="row">Cinder 볼륨 생성·연결 실패</th><td>생성 실패는 Cinder 서비스·풀·볼륨 타입을 확인한다. 연결 실패는 S02의 Nova 로그, RBD 키링과 Ceph망을 확인한다. <code>openstack volume show</code>의 상태와 연결 기록을 함께 본다.</td><td>볼륨이 <code>in-use</code>이고 게스트의 장치 식별자가 생성한 볼륨과 일치한다.</td></tr>
+<tr><th scope="row">Grafana에 지표가 없음</th><td>Prometheus <code>/targets</code>의 마지막 오류부터 확인한다. S01에서 exporter 주소가 열리는지, Ceph MGR이 바뀌었는지 확인한다. 대상이 <code>UP</code>이면 Grafana 데이터 소스 URL과 조회 시간대를 확인한다.</td><td>Prometheus와 Grafana 양쪽에서 <code>up</code>이 조회된다.</td></tr>
+</tbody></table></div>
+<p>시험이 끝나면 결과를 먼저 백업한다. 연결된 볼륨은 게스트에서 마운트를 해제한 뒤 분리하고, 필요한 경우에만 시험 자원을 삭제한다. 클러스터를 유지하는 동안 cephadm 관리 키와 필요한 권한은 유지한다. 실습을 종료할 때는 발급한 S3 자격 증명과 임시 접근 권한을 정리한다. <a href="https://docs.openstack.org/kolla-ansible/2026.1/user/troubleshooting.html">Kolla 장애 진단</a> · <a href="https://docs.ceph.com/en/tentacle/cephadm/troubleshooting/">cephadm 장애 진단</a></p>
+
+<h2 id="validation">11. 실제 Ubuntu에서 확인한 범위</h2>
+<p>2026년 12월 11일 Apple M5 맥북의 Lima 2.3.1 VM에서 Ubuntu 24.04.5 LTS arm64로 명령을 실행했다. 빈 가상 디스크 두 개를 사용했고 Ceph는 단일 호스트의 MON·MGR·OSD로 구성했다. 본문의 5대 구성은 물리 랙 기준이다.</p>
+<p>게시 전 별도 Ubuntu 24.04.5 ARM64 VM에서 2단계의 256 MiB 파일 혼합 읽기·쓰기와 빈 가상 디스크의 256 MiB 읽기 명령을 다시 실행했다. 두 결과 모두 <code>error: 0</code>이었고, 읽기 전용 디스크 시험의 쓰기 요청은 0건이었다.</p>
+<div class="table-scroll" role="region" aria-label="Ubuntu 명령 실습 검증 결과" tabindex="0"><table>
+<thead><tr><th scope="col">단계</th><th scope="col">Ubuntu에서 관찰한 결과</th></tr></thead>
+<tbody>
+<tr><th scope="row">Ubuntu와 KVM</th><td>Netplan 예제에서 설정 파일 3개 생성, SSH·Chrony 동작, QEMU에서 <code>kvm support: enabled</code> 확인.</td></tr>
+<tr><th scope="row">fio와 시험 디스크</th><td>파일 및 빈 가상 디스크 읽기 시험에서 <code>error: 0</code>. 4 GiB 가상 디스크 포맷과 마운트 후 쓰기 시험 성공. 마운트를 해제하면 쓰기 명령이 중단되며 기존 파일시스템이 있으면 포맷을 중단한다.</td></tr>
+<tr><th scope="row">Ceph 20.2.5 · RBD · RGW</th><td>새 OSD가 <code>up</code>·<code>in</code>으로 등록됐다. 시험 계정으로 RBD 이미지의 쓰기·읽기 시험이 완료됐다. AWS CLI로 RGW에 올렸다 받은 객체의 SHA-256이 일치했고 Warp 1.8.2 혼합 시험이 완료됐다.</td></tr>
+<tr><th scope="row">OpenStack · Kolla-Ansible</th><td>Kolla-Ansible 22.2.1.dev62와 OpenStack CLI 9.0.1을 설치했다. Python 경로, 시험 이미지 옵션, Horizon 내부 포트를 수정한 뒤 <code>bootstrap-servers</code>, <code>prechecks</code>, <code>pull</code>, <code>deploy</code>, <code>post-deploy</code>를 완료했다. Keystone API, Horizon 로그인 리다이렉트, Nova Compute와 Neutron 에이전트 상태를 확인했다.</td></tr>
+<tr><th scope="row">Cinder · 외부 Ceph</th><td>Kolla ARM64 이미지 세 개의 Ceph 라이브러리를 20.2.5로 올리고 원래 실행 계정을 유지했다. <code>rbd-1</code> 서비스가 <code>up</code>이 됐고, 1 GiB와 4 GiB 시험 볼륨이 생성됐다. QEMU를 새로 띄운 뒤 4 GiB 볼륨이 <code>in-use</code>로 바뀌고 libvirt에 같은 ID의 RBD 이미지가 나타났다. 별도의 분리된 1 GiB 볼륨을 Ubuntu에서 <code>rbd-nbd</code>로 연결해 파일 비교와 fio 쓰기(<code>error: 0</code>)를 완료했다.</td></tr>
+<tr><th scope="row">Nova의 중첩 Ubuntu 게스트</th><td>ARM64 이미지 업로드와 Nova <code>ACTIVE</code>를 확인했다. KVM에서는 UEFI의 커널 인계 이후 SSH에 접속하지 못했다. 소프트웨어 QEMU로는 커널과 systemd, cloud-init까지 관찰했다. 게스트 SSH와 게스트 내부에서의 볼륨 마운트·fio는 확인하지 못했다.</td></tr>
+<tr><th scope="row">Prometheus · Grafana</th><td>Node Exporter와 Ceph MGR 대상이 모두 <code>up</code>이었다. Grafana 13.4.0에서 Prometheus 데이터 소스를 통해 <code>up</code>과 <code>ceph_health_status</code>를 조회했다.</td></tr>
+</tbody></table></div>
+<p>8 GiB VM에 Ceph·OpenStack·모니터링을 동시에 띄우니 메모리 부족으로 일부 프로세스가 재시작됐다. 실습 VM에 스왑을 추가하고 시험을 마친 서비스를 잠시 중지해 다음 단계로 진행했다. 가상 디스크의 수치는 설치 확인에 사용했다. 물리 SSD의 SMART 값·성능과 S01~S05 사이의 물리 NIC·VLAN·3복제는 이 환경에서 확인할 수 없다.</p>
+    </article>
+  </div>
+  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../operations/">Mini Cloud 설치 및 운영 가이드</a> <a href="../overview/">Mini Cloud SSD 검증 설계</a> <a href="../measurements/">SSD 검증 조건과 결과 기록표</a></nav>
+</main>
+<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="../#posts">전체 글</a></div></footer>
+</body>
+</html>
