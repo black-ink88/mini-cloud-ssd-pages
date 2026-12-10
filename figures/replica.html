@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Ceph 사본 3개의 배치와 서버 장애</title>
+<style>html{color-scheme:light dark}body{margin:0;display:flow-root;padding:.5rem}</style>
+</head>
+<body>
+<style>
+#mini-replica { color: var(--foreground, CanvasText); --edge: color-mix(in srgb,currentColor 24%,transparent); --ok: var(--green,light-dark(#276d52,#87c6a6)); --warn: var(--red,light-dark(#a3292d,#ff9d9d)); max-width: 620px; margin: 0 auto; font: 14px/1.45 system-ui,sans-serif; word-break: keep-all; }
+#mini-replica * { box-sizing: border-box; }
+#mini-replica figcaption { margin: 0 0 8px; font-weight: 600; }
+#mini-replica .states { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+#mini-replica .state + .state { border-inline-start: 1px solid var(--edge); }
+#mini-replica .state { padding: 6px 10px; text-align: center; }
+#mini-replica h3 { margin: 0; font: 600 14px/1.45 system-ui,sans-serif; }
+#mini-replica .count { margin: 3px 0 10px; }
+#mini-replica ul { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; list-style: none; padding: 0; margin: 0; }
+#mini-replica li { display: grid; justify-items: center; align-content: start; gap: 3px; }
+#mini-replica .id { font: 600 13px ui-monospace,monospace; }
+#mini-replica .chip { display: grid; place-items: center; width: clamp(28px,10vw,46px); height: 31px; max-width: 100%; border: 1px solid var(--edge); border-bottom-width: 3px; border-radius: 3px; color: var(--ok); background: color-mix(in srgb,var(--ok) 10%,transparent); }
+#mini-replica .down .chip { border: 1px dashed var(--warn); color: var(--warn); background: transparent; }
+#mini-replica .recovery { margin: 9px 0 0; font-size: 12px; }
+@media (max-width: 370px) { #mini-replica .state { padding-inline: 4px; } }
+</style>
+<figure id="mini-replica" lang="ko">
+  <figcaption>호스트 단위로 분산하면 같은 데이터의 사본이 서버마다 하나씩 놓인다</figcaption>
+  <div class="states">
+    <section class="state" aria-labelledby="mini-r-normal">
+      <h3 id="mini-r-normal">정상</h3>
+      <p class="count">접근 가능한 사본 <b>3개</b></p>
+      <ul aria-label="각 호스트의 사본 상태">
+        <li aria-label="S03의 사본에 접근 가능"><span class="id">S03</span><span class="chip" aria-hidden="true">✓</span></li>
+        <li aria-label="S04의 사본에 접근 가능"><span class="id">S04</span><span class="chip" aria-hidden="true">✓</span></li>
+        <li aria-label="S05의 사본에 접근 가능"><span class="id">S05</span><span class="chip" aria-hidden="true">✓</span></li>
+      </ul>
+    </section>
+    <section class="state" aria-labelledby="mini-r-down">
+      <h3 id="mini-r-down">S04 중단</h3>
+      <p class="count">접근 가능한 사본 <b>2개</b></p>
+      <ul aria-label="각 호스트의 사본 상태">
+        <li aria-label="S03의 사본에 접근 가능"><span class="id">S03</span><span class="chip" aria-hidden="true">✓</span></li>
+        <li class="down" aria-label="S04의 사본에 접근 불가"><span class="id">S04</span><span class="chip" aria-hidden="true">×</span></li>
+        <li aria-label="S05의 사본에 접근 가능"><span class="id">S05</span><span class="chip" aria-hidden="true">✓</span></li>
+      </ul>
+    </section>
+  </div>
+  <p class="recovery">원본을 포함해 총 3개를 저장한다. 3개를 다시 분산하려면 세 번째 저장 서버가 필요하다.</p>
+</figure>
+
+</body>
+</html>

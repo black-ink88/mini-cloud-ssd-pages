@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>S02 VM의 부팅 디스크와 시험 볼륨</title>
+<style>html{color-scheme:light dark}body{margin:0;display:flow-root;padding:.5rem}</style>
+</head>
+<body>
+<style>
+#mini-disks { color: var(--foreground, CanvasText); --edge: color-mix(in srgb, currentColor 25%, transparent); --fill: color-mix(in srgb, currentColor 5%, transparent); --test: var(--blue, light-dark(#275f91,#8dbeeb)); max-width: 620px; margin: 0 auto; font: 14px/1.45 system-ui,sans-serif; word-break: keep-all; }
+#mini-disks * { box-sizing: border-box; }
+#mini-disks figcaption { margin: 0 0 8px; font-weight: 600; }
+#mini-disks .branch { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+#mini-disks .case { text-align: center; margin: 0; display: grid; grid-template-rows: auto 27px auto; align-items: start; }
+#mini-disks .drive { display: grid; place-items: center; gap: 4px; padding: 8px 5px; border: 1px solid var(--edge); border-bottom-width: 4px; border-radius: 5px; background: var(--fill); }
+#mini-disks .drive::before { content: ""; display: block; width: 23px; height: 13px; border: 1px solid var(--edge); border-radius: 3px; background: radial-gradient(circle, currentColor 1px, transparent 2px) right 4px bottom 3px / 5px 4px no-repeat; }
+#mini-disks .test .drive { border-color: color-mix(in srgb, var(--test) 54%, transparent); background: color-mix(in srgb, var(--test) 9%, transparent); }
+#mini-disks .arrow { width: 12px; height: 24px; color: var(--foreground, CanvasText); justify-self: center; }
+#mini-disks .location { display: block; }
+#mini-disks small { display: block; margin-top: 3px; font-size: 12px; opacity: .84; }
+</style>
+<figure id="mini-disks" lang="ko">
+  <figcaption>S02의 게스트 VM에서 보이는 디스크 2개</figcaption>
+  <div class="branch">
+    <section class="case" aria-label="부팅 디스크 경로">
+      <strong class="drive">부팅용 OS 디스크</strong>
+      <svg class="arrow" viewBox="0 0 12 24" aria-hidden="true"><path d="M6 3v16M2 15l4 4 4-4" stroke="currentColor" fill="none"/></svg>
+      <span class="location"><b>S02 로컬 저장소</b><small>운영체제 부팅</small></span>
+    </section>
+    <section class="case test" aria-label="시험 볼륨 경로">
+      <strong class="drive">Cinder 시험 볼륨</strong>
+      <svg class="arrow" viewBox="0 0 12 24" aria-hidden="true"><path d="M6 3v16M2 15l4 4 4-4" stroke="currentColor" fill="none"/></svg>
+      <span class="location"><b>S03~S05의 Ceph SSD</b><small>fio가 읽고 쓸 대상</small></span>
+    </section>
+  </div>
+</figure>
+
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>랙의 물리 서버 5대</title>
+<style>html{color-scheme:light dark}body{margin:0;display:flow-root;padding:.5rem}</style>
+</head>
+<body>
+<style>
+#mini-rack { color: var(--foreground, CanvasText); --edge: color-mix(in srgb, currentColor 24%, transparent); --fill: color-mix(in srgb, currentColor 5%, transparent); --hot: var(--green, light-dark(#276d52,#87c6a6)); max-width: 620px; margin: 0 auto; font: 14px/1.45 system-ui, sans-serif; word-break: keep-all; }
+#mini-rack * { box-sizing: border-box; }
+#mini-rack figcaption { margin: 0 0 8px; font-weight: 600; }
+#mini-rack ol { list-style: none; padding: 8px; margin: 0; display: grid; gap: 4px; border-inline: 5px solid var(--edge); border-block: 2px solid var(--edge); border-radius: 5px; }
+#mini-rack li { display: grid; align-items: center; grid-template-columns: 24px 3ch minmax(0,1fr); gap: 8px; padding: 6px 8px; min-height: 38px; border: 1px solid var(--edge); background: var(--fill); }
+#mini-rack .id { font: 600 14px ui-monospace,monospace; }
+#mini-rack .front { border-block: 3px double var(--edge); height: 13px; display: grid; place-items: center; }
+#mini-rack .front::after { content: ""; width: 9px; border-block: 1px solid currentColor; }
+#mini-rack .drive { border: 1px solid var(--edge); }
+#mini-rack .drive::after { border-width: 2px 0 0; }
+#mini-rack .guest { margin-inline-start: 8px; display: inline-block; padding: 1px 6px; border: 1px solid var(--hot); border-radius: 3px; color: var(--hot); background: color-mix(in srgb, var(--hot) 7%, transparent); }
+@media (max-width: 420px) { #mini-rack .guest { margin: 4px 0 0; } #mini-rack .host { display: block; } }
+</style>
+<figure id="mini-rack" lang="ko">
+  <figcaption>물리 서버 5대가 들어 있는 랙</figcaption>
+  <ol aria-label="랙 안의 서버">
+    <li><span class="front" aria-hidden="true"></span><b class="id">S01</b><span>클라우드 제어 · VM 실행 가능</span></li>
+    <li><span class="front" aria-hidden="true"></span><b class="id">S02</b><span><span class="host">VM을 실행하는 호스트</span><span class="guest">게스트 VM · 시험 실행</span></span></li>
+    <li><span class="front drive" aria-hidden="true"></span><b class="id">S03</b><span>SSD 저장 서버 · S3 요청 수신</span></li>
+    <li><span class="front drive" aria-hidden="true"></span><b class="id">S04</b><span>SSD 저장 서버</span></li>
+    <li><span class="front drive" aria-hidden="true"></span><b class="id">S05</b><span>SSD 저장 서버</span></li>
+  </ol>
+</figure>
+
+</body>
+</html>

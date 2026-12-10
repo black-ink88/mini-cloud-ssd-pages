@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="네 시험의 대상과 설정을 기록하고 도구가 제공하는 원본 결과를 비교한다. 현재 실측값은 없다.">
+<title>SSD 검증 조건과 결과 기록표 | Mini Cloud</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/figures.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="header">
+  <div class="shell header-inner">
+    <a href="../" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
+    <nav class="nav" aria-label="글 탐색"><a href="../overview/">기획안</a> <a href="../guide/">기초 안내</a> <a href="../operations/">구축·운영</a> <a href="../decisions/">설계 결정</a> <a href="../measurements/" aria-current="page">성능 기록</a></nav>
+  </div>
+</header>
+<main class="shell article" id="main">
+  <header class="article-head">
+    <p class="crumb"><a href="../">홈</a> <span aria-hidden="true">/</span> 성능 기록</p>
+    <h1>SSD 검증 조건과 결과 기록표</h1>
+    <p class="lead">네 시험의 대상과 설정을 기록하고 도구가 제공하는 원본 결과를 비교한다. 현재 실측값은 없다.</p>
+  </header>
+  <div class="article-layout">
+    <nav class="toc" aria-label="이 글의 목차"><strong>이 글의 내용</strong><ul><li><a href="#matrix">네 가지 시험 경로</a></li>
+<li><a href="#conditions">시험과 함께 기록할 조건</a></li>
+<li><a href="#results">결과 기록표</a></li></ul></nav>
+    <article class="prose">
+<aside class="callout">
+<p><strong>미측정.</strong> 아래 표는 측정값을 기록할 틀이다. 기술 설명서의 처리량과 P99 숫자는 개념을 설명하기 위한 예시다.</p>
+</aside>
+<h2 id="matrix">네 가지 시험 경로</h2>
+<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">시험</th><th scope="col">시작 위치와 대상</th><th scope="col">도구</th><th scope="col">확인 기준</th></tr></thead><tbody><tr><td>Bare Metal</td><td>저장 서버에서 Ceph 편입 전 DUT에 직접 접근</td><td>fio</td><td>기본 읽기·쓰기, 지연시간</td></tr>
+<tr><td>RBD</td><td>S02 호스트에서 Ceph RBD 이미지에 접근</td><td>rbd bench</td><td>네트워크·Ceph가 포함된 기본 I/O</td></tr>
+<tr><td>VM Block</td><td>S02 게스트에서 연결된 RBD 시험 볼륨에 접근</td><td>fio</td><td>게스트에서 파일 읽기·쓰기와 성능</td></tr>
+<tr><td>S3 Object</td><td>S02 클라이언트에서 S03 RGW에 객체 요청</td><td>Warp / S3 클라이언트</td><td>PUT·GET 성능과 데이터 내용 확인</td></tr></tbody></table></div>
+<figure class="article-figure"><iframe src="../figures/paths.html" title="SSD를 시험하는 네 가지 경로"></iframe><figcaption>SSD를 시험하는 네 가지 경로 <a href="../figures/paths.html">크게 보기</a></figcaption></figure>
+<h2 id="conditions">시험과 함께 기록할 조건</h2>
+<ul><li>환경에는 SSD 모델과 펌웨어, 수량, Ceph 릴리스·풀·복제 정책, VM vCPU/RAM, 네트워크 대역폭을 기록한다.</li><li>fio 또는 rbd bench는 제공되는 범위에서 읽기·쓰기 유형, 블록 크기, 큐 깊이 또는 동시 요청 수, 작업 수와 반복 조건을 적는다. Warp는 객체 크기와 동시성, PUT·GET 종류를 함께 남긴다.</li><li>RBD, VM Block, S3는 저장서버와 네트워크를 공유한다. 시험은 한 번에 한 경로를 사용하고 실행 중 백그라운드 I/O나 복구가 있었는지 확인한다.</li><li>SSD 온도·누적 쓰기·미디어 오류, CPU·네트워크 사용률과 Ceph 상태를 원본과 함께 보관한다.</li></ul>
+<h2 id="results">결과 기록표</h2>
+<div class="table-scroll" role="region" aria-label="표" tabindex="0"><table><thead><tr><th scope="col">시험</th><th scope="col">IOPS 또는 S3 ops/s</th><th scope="col">처리량</th><th scope="col">평균·P99 지연시간</th><th scope="col">오류·비고</th></tr></thead><tbody><tr><td>Bare Metal fio</td><td>미측정</td><td>미측정</td><td>미측정</td><td>—</td></tr>
+<tr><td>RBD Bench</td><td>미측정</td><td>미측정</td><td>미측정</td><td>—</td></tr>
+<tr><td>VM fio</td><td>미측정</td><td>미측정</td><td>미측정</td><td>—</td></tr>
+<tr><td>S3 Warp</td><td>미측정</td><td>미측정</td><td>미측정</td><td>—</td></tr></tbody></table></div>
+<p>결과에는 MiB/s 또는 MB/s처럼 도구가 출력한 단위를 남긴다. 블록의 IOPS와 S3 객체 ops/s는 각각 작업 단위가 다르므로 블록과 객체의 크기를 함께 읽는다. 도구가 출력하지 않는 백분위는 <code>N/A</code>로 표기한다. 그래프나 표에서 본 값으로 P99를 추정해 채우지 않는다.</p>
+<figure class="article-figure"><iframe src="../figures/metrics.html" title="IOPS와 처리량, P99 지연시간"></iframe><figcaption>IOPS와 처리량, P99 지연시간 <a href="../figures/metrics.html">크게 보기</a></figcaption></figure>
+<p><a href="https://fio.readthedocs.io/en/latest/fio_doc.html">fio 문서</a> · <a href="https://github.com/minio/warp">Warp 프로젝트</a></p>
+    </article>
+  </div>
+  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../guide/">처음 읽는 Mini Cloud SSD 기술 설명서</a> <a href="../operations/">Mini Cloud 설치 및 운영 가이드</a></nav>
+</main>
+<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="../#posts">전체 글</a></div></footer>
+</body>
+</html>

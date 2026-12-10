@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>버킷과 키로 S3 객체 찾기</title>
+<style>html{color-scheme:light dark}body{margin:0;display:flow-root;padding:.5rem}</style>
+</head>
+<body>
+<main id="ssd-object" lang="ko"><h1>버킷 안에서 sample.bin 찾기</h1>
+<figure class="object-map">
+  <div class="panel source">
+    <span class="icon file" aria-hidden="true"></span>
+    <strong>원본 파일</strong>
+    <code>sample.bin</code>
+  </div>
+  <div class="transfer" aria-label="PUT으로 올리고 GET으로 받습니다">
+    <span class="upload">PUT <b aria-hidden="true">→</b></span>
+    <span class="download"><b aria-hidden="true">←</b> GET</span>
+  </div>
+  <div class="panel bucket">
+    <div class="bucket-label"><span class="icon bucket" aria-hidden="true"></span><div><strong>버킷</strong> <code>ssd-test</code><div class="note">객체를 모아 두는 곳</div></div></div>
+    <div class="panel accent object">
+      <span class="icon file" aria-hidden="true"></span>
+      <div><strong>객체</strong><div class="note">파일 바이트를 담은 저장 단위</div></div>
+      <div class="key"><strong>키</strong> <code>run01/sample.bin</code><div class="note">버킷 안에서 객체를 찾는 전체 이름</div></div>
+    </div>
+  </div>
+</figure>
+<p class="note">올리고 받을 때 모두 버킷 <code>ssd-test</code>와 키 <code>run01/sample.bin</code>을 지정한다. 키 안의 <code>/</code>도 이름의 일부다.</p>
+</main>
+<style>#ssd-object{
+&{color-scheme:light dark;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;--paper:#fff;--ink:#16283a;--sub:#43586b;--pale:#eff5fa;--border:#9aafc1;--sea:#006d62;--mint:#ddf4ed;--amber:#875000;--gold:#ffefd2}
+@media(prefers-color-scheme:dark){&{--paper:#182433;--ink:#edf5ff;--sub:#b8c9db;--pale:#223347;--border:#70879d;--sea:#8ce5cb;--mint:#20463f;--amber:#ffce80;--gold:#4b361f}}
+*{box-sizing:border-box}&{background:var(--paper);color:var(--ink);font-size:15px;line-height:1.55}&{max-width:64rem;padding:clamp(.75rem,3vw,1.65rem);margin:auto}
+h1{font-size:clamp(1.25rem,3vw,1.65rem);line-height:1.25;margin:0 0 .65rem}h2{font-size:1.05rem;margin:0 0 .45rem}p{margin:.5rem 0}.note,.sub,figcaption{color:var(--sub)}.note{font-size:.875rem}figure{margin:0}code{font-size:.92em;overflow-wrap:anywhere}strong{font-weight:720}
+.panel{background:var(--pale);border:1px solid var(--border);border-radius:1rem;padding:.85rem}.accent{background:var(--mint);color:var(--sea);border-color:var(--sea)}.warn{background:var(--gold);color:var(--amber)}
+.icon{display:block;position:relative;width:2.2rem;height:1.6rem;margin:.15rem auto .4rem;color:var(--sea)}
+.icon.disk{border:2px solid;border-radius:.26rem;background:repeating-linear-gradient(90deg,transparent 0 5px,currentColor 5px 6px) right bottom/.8rem .27rem no-repeat}
+.icon.server,.icon.stack{border:2px solid;border-radius:.25rem;background:radial-gradient(circle,currentColor 0 1.3px,transparent 1.7px) .19rem .21rem/.42rem .39rem repeat-y}
+.icon.server::after,.icon.stack::after{content:'';position:absolute;inset:32% 0;border-block:1px solid}.icon.stack{box-shadow:.29rem .27rem 0 -.07rem var(--paper),.29rem .27rem 0 .02rem currentColor}
+.icon.vm{border:2px solid;border-radius:.25rem;background:linear-gradient(currentColor,currentColor) 0 .27rem/100% 1px no-repeat}.icon.vm::after{content:'›_';position:absolute;inset:.1rem 0;text-align:center;font-family:monospace;font-size:1rem}
+.icon.wire{height:1.15rem;border:2px solid;border-radius:.22rem;background:conic-gradient(from 90deg,currentColor 25%,transparent 0) .12rem .14rem/.35rem .43rem repeat-x}
+.icon.file{width:1.35rem;height:1.7rem;border:2px solid;border-radius:.22rem;background:repeating-linear-gradient(currentColor 0 1px,transparent 1px 4px) center .54rem/.62rem .55rem no-repeat}
+.icon.bucket{width:2rem;height:1.5rem;border:2px solid;border-top:0;border-radius:0 0 27% 27%;margin-top:.4rem}.icon.bucket::after{content:'';position:absolute;width:100%;height:.44rem;left:0;top:-.25rem;border:2px solid;border-radius:50%;transform:translateX(-2px);background:var(--paper)}
+
+.object-map{display:grid;grid-template-columns:minmax(8.5rem,1fr) auto minmax(13rem,2fr);align-items:center;gap:.6rem}.source{text-align:center;padding:.95rem .55rem}.source code{display:block}
+.transfer{display:grid;gap:.35rem;text-align:center;color:var(--sea);font-size:.88rem;font-weight:720;white-space:nowrap}.transfer b{font-size:1.18em}.bucket-label,.object{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.6rem}.object{margin-top:.6rem}.key{grid-column:1/-1;border-top:1px solid var(--sea);padding-top:.55rem}.bucket-label .icon,.object .icon{margin-left:.18rem;margin-right:.25rem}
+@media(max-width:460px){.object-map{grid-template-columns:1fr}.source{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.45rem}.source .icon{margin:0 .25rem 0 0}.transfer{display:flex;justify-content:center;gap:1rem}.upload b,.download b{display:inline-block;rotate:90deg}}
+}</style>
+
+</body>
+</html>

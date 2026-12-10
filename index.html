@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="5대 서버의 OpenStack·Ceph SSD 검증 환경을 설계하고 시험 경로와 기록 방법을 소개하는 기술 블로그.">
+<title>Mini Cloud SSD 기술 블로그</title>
+<link rel="stylesheet" href="./assets/site.css">
+
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="header">
+  <div class="shell header-inner">
+    <a href="./" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
+    <nav class="nav" aria-label="글 탐색"><a href="./overview/">기획안</a> <a href="./guide/">기초 안내</a> <a href="./operations/">구축·운영</a> <a href="./decisions/">설계 결정</a> <a href="./measurements/">성능 기록</a></nav>
+  </div>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="shell hero-inner">
+      <div>
+        <h1>Mini Cloud <span>SSD 기술 블로그</span></h1>
+        <p>물리 서버 다섯 대로 작은 클라우드를 설계합니다. VM에 디스크를 붙이는 곳부터 S3 요청이 SSD에 닿는 곳까지, 실제로 어떤 경로를 시험하는지 다룹니다.</p>
+        <a class="hero-link" href="./guide/">초보자 기술 설명서 읽기 <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="hero-graphic"><figure class="rack"><div class="rack-row"><code>S01</code><span class="rack-label">제어 · 컴퓨트</span><span class="vents" aria-hidden="true"></span></div><div class="rack-row"><code>S02</code><span class="rack-label">측정 VM · 클라이언트</span><span class="vents" aria-hidden="true"></span></div><div class="rack-row storage"><code>S03</code><span class="rack-label">Ceph · S3 게이트웨이</span><span class="vents" aria-hidden="true"></span></div><div class="rack-row storage"><code>S04</code><span class="rack-label">Ceph 저장 서버</span><span class="vents" aria-hidden="true"></span></div><div class="rack-row storage"><code>S05</code><span class="rack-label">Ceph 저장 서버</span><span class="vents" aria-hidden="true"></span></div><figcaption>단일 랙 · 5개 물리 노드</figcaption></figure></div>
+    </div>
+  </section>
+  <section class="context" aria-label="프로젝트 상태"><div class="shell context-inner"><strong>설계 문서 공개</strong><span>장비 세부 사양과 소프트웨어 릴리스 미확정 · 구축 및 성능 측정 전</span></div></section>
+  <section class="shell post-list" id="posts"><h2>프로젝트 글</h2><div class="cards"><a class="card" href="./overview/">
+    <span class="card-role">기획안</span>
+    <h3>Mini Cloud 기반 SSD 검증 환경 구축</h3>
+    <p>5대 물리 서버로 OpenStack과 Ceph를 구성해 고객이 사용하는 경로에서 SSD I/O를 관측한다.</p>
+    <span class="card-arrow" aria-hidden="true">↗</span>
+  </a><a class="card" href="./guide/">
+    <span class="card-role">기초 안내</span>
+    <h3>처음 읽는 Mini Cloud SSD 기술 설명서</h3>
+    <p>sample.bin 한 개를 VM 디스크와 S3에 각각 저장하면서 서버의 역할, 데이터가 지나가는 길과 성능 지표를 읽어 본다.</p>
+    <span class="card-arrow" aria-hidden="true">↗</span>
+  </a><a class="card" href="./operations/">
+    <span class="card-role">구축·운영</span>
+    <h3>Mini Cloud 설치 및 운영 가이드</h3>
+    <p>장비 식별부터 스토리지 편입, Cinder 볼륨 연결, 기본 모니터링까지 확인하는 구축 전 가이드다.</p>
+    <span class="card-arrow" aria-hidden="true">↗</span>
+  </a><a class="card" href="./decisions/">
+    <span class="card-role">설계 결정</span>
+    <h3>Mini Cloud 설계 결정과 이슈</h3>
+    <p>단일 랙, 로컬 부팅 디스크, Ceph 복제 정책을 선택한 이유와 확인이 필요한 조건을 정리한다.</p>
+    <span class="card-arrow" aria-hidden="true">↗</span>
+  </a><a class="card" href="./measurements/">
+    <span class="card-role">성능 기록</span>
+    <h3>SSD 검증 조건과 결과 기록표</h3>
+    <p>네 시험의 대상과 설정을 기록하고 도구가 제공하는 원본 결과를 비교한다. 현재 실측값은 없다.</p>
+    <span class="card-arrow" aria-hidden="true">↗</span>
+  </a></div></section>
+</main>
+<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="./#posts">전체 글</a></div></footer>
+</body>
+</html>
