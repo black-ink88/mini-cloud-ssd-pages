@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini Cloud 전체 아키텍처</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 0; background: var(--background, Canvas); }
+#mini-system-map {
+  --map-ink: var(--foreground, light-dark(#172d26,#edf5ee));
+  --map-line: color-mix(in srgb,var(--map-ink) 27%,transparent);
+  --map-fill: color-mix(in srgb,var(--map-ink) 5%,transparent);
+  --map-control: light-dark(#215795,#9ecbff);
+  --map-block: light-dark(#17684c,#a0e3c0);
+  --map-object: light-dark(#765019,#ffda92);
+  --map-watch: light-dark(#674585,#dfbaff);
+  --map-route: var(--map-control);
+  max-width: 55rem;
+  padding: 12px;
+  margin: 0 auto;
+  color: var(--map-ink);
+  font: 14px/1.45 system-ui,sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#mini-system-map *, #mini-system-map *::before, #mini-system-map *::after { box-sizing: border-box; }
+#mini-system-map :where(h1,h2,h3,p,ol,ul) { margin: 0; }
+#mini-system-map h1 { font-size: 1.35rem; line-height: 1.2; }
+#mini-system-map h2 { font-size: 1rem; }
+#mini-system-map h3 { font-size: .9rem; }
+#mini-system-map .subtitle { margin-block: 4px 12px; font-size: .87rem; }
+#mini-system-map .rack { padding: 8px; border-inline: 3px solid var(--map-line); border-block: 1px solid var(--map-line); border-radius: 6px; }
+#mini-system-map .compute, #mini-system-map .storage { display: grid; gap: 6px; }
+#mini-system-map .compute { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#mini-system-map .storage { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#mini-system-map .host { min-width: 0; padding: 7px 8px; border: 1px solid var(--map-line); border-radius: 4px; background: var(--map-fill); }
+#mini-system-map .host h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1px 6px; margin-bottom: 3px; }
+#mini-system-map .host h3 b { font-family: ui-monospace,monospace; }
+#mini-system-map .host p { font-size: .81rem; }
+#mini-system-map .host p + p { margin-top: 4px; }
+#mini-system-map .switch { position: relative; display: flex; align-items: center; gap: 8px; margin-block: 9px; padding: 4px 7px; border: 1px solid var(--map-line); background: var(--map-fill); font-size: .8rem; }
+#mini-system-map .ports { flex: 1; align-self: stretch; min-width: 15px; max-width: 48px; background: repeating-linear-gradient(90deg,var(--map-line) 0 3px,transparent 3px 7px) left center/100% 6px no-repeat; }
+#mini-system-map .ceph { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-bottom: 4px; }
+#mini-system-map .ceph p { font-size: .75rem; }
+#mini-system-map .modes { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 13px 8px; }
+#mini-system-map button { padding: 4px 8px; border: 1px solid var(--map-line); border-radius: 4px; color: var(--map-ink); background: transparent; font: 600 .82rem/1.2 system-ui,sans-serif; min-height: 44px; }
+#mini-system-map button[aria-pressed="true"] { border-color: var(--map-route); color: var(--map-route); background: color-mix(in srgb,var(--map-route) 8%,transparent); }
+#mini-system-map [hidden] { display: none !important; }
+#mini-system-map .flow { padding: 8px 0 0; border-top: 2px solid var(--map-route); }
+#mini-system-map .flow p { margin-top: 4px; font-size: .84rem; }
+#mini-system-map .flow .lane { font-size: .88rem; }
+#mini-system-map .arrow { color: var(--map-route); font-weight: 700; }
+#mini-system-map .legend { padding-top: 8px; font-size: .75rem; }
+#mini-system-map[data-mode="block"] { --map-route: var(--map-block); }
+#mini-system-map[data-mode="object"] { --map-route: var(--map-object); }
+#mini-system-map[data-mode="watch"] { --map-route: var(--map-watch); }
+#mini-system-map[data-mode="control"] .control,
+#mini-system-map[data-mode="block"] .block,
+#mini-system-map[data-mode="object"] .object,
+#mini-system-map[data-mode="watch"] .watch { color: var(--map-route); background: color-mix(in srgb,var(--map-route) 9%,transparent); border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+@media (max-width: 375px) {
+  #mini-system-map { padding: 8px; }
+  #mini-system-map .host { padding-inline: 5px; }
+  #mini-system-map .modes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+</style>
+</head>
+<body>
+<main id="mini-system-map" data-mode="control" lang="ko">
+  <h1>Mini Cloud 전체 아키텍처</h1>
+  <p class="subtitle">물리 서버 5대 · 단일 랙 · 구축 전 설계</p>
+  <section class="rack" aria-label="랙 안의 서버와 스위치">
+    <div class="compute">
+      <section class="host" aria-labelledby="map-s01">
+        <h3 id="map-s01"><b>S01</b> Controller + Compute</h3>
+        <p><span class="control">OpenStack 제어 · Nova · Cinder</span><br>KVM/QEMU</p>
+        <p><span class="watch">Prometheus · Grafana</span></p>
+      </section>
+      <section class="host" aria-labelledby="map-s02">
+        <h3 id="map-s02"><b>S02</b> Compute</h3>
+        <p><span class="control">Nova Compute</span> · <span class="block">KVM/QEMU</span></p>
+        <p><span class="block">측정 VM · fio</span> / <span class="object">S3 클라이언트 · Warp</span></p>
+      </section>
+    </div>
+    <div class="switch"><span class="ports" aria-hidden="true"></span><b>ToR 스위치</b><span>랙의 물리 서버 5대 연결</span></div>
+    <div class="ceph"><h2>Ceph 저장 클러스터</h2><p>호스트별 복제본 1개씩 · 총 3개</p></div>
+    <div class="storage">
+      <section class="host" aria-labelledby="map-s03">
+        <h3 id="map-s03"><b>S03</b> Storage</h3>
+        <p>MON · MGR<br><span class="block object">OSD + SSD</span><br><span class="object">RGW · S3 접수</span></p>
+      </section>
+      <section class="host" aria-labelledby="map-s04">
+        <h3 id="map-s04"><b>S04</b> Storage</h3>
+        <p>MON · MGR<br><span class="block object">OSD + SSD</span></p>
+      </section>
+      <section class="host" aria-labelledby="map-s05">
+        <h3 id="map-s05"><b>S05</b> Storage</h3>
+        <p>MON<br><span class="block object">OSD + SSD</span></p>
+      </section>
+    </div>
+  </section>
+
+  <div class="modes" role="group" aria-label="그림에서 볼 경로" hidden>
+    <button type="button" data-route="control" aria-pressed="true" aria-controls="map-control">제어 요청</button>
+    <button type="button" data-route="block" aria-pressed="false" aria-controls="map-block">블록 I/O</button>
+    <button type="button" data-route="object" aria-pressed="false" aria-controls="map-object">객체 I/O</button>
+    <button type="button" data-route="watch" aria-pressed="false" aria-controls="map-watch">관측</button>
+  </div>
+
+  <div aria-live="polite">
+    <section class="flow" id="map-control" data-flow="control">
+      <h2>제어 요청 · VM과 시험 볼륨 준비</h2>
+      <p class="lane"><b>사용자</b> <span class="arrow">→</span> <b>S01 OpenStack API</b></p>
+      <p>Nova가 S02에서 VM을 실행한다. Cinder가 Ceph에 RBD 시험 볼륨을 만들고 Nova와 함께 VM에 연결한다.</p>
+    </section>
+    <section class="flow" id="map-block" data-flow="block">
+      <h2>블록 I/O · 연결된 시험 볼륨 읽기·쓰기</h2>
+      <p class="lane"><b>S02 VM의 fio</b> <span class="arrow">→</span> <b>S02 QEMU·librbd</b> <span class="arrow">→</span> <b>Ceph OSD·SSD</b></p>
+      <p>이 경로는 Cinder가 연결해 둔 RBD 볼륨을 사용한다. VM의 부팅 디스크는 S02의 로컬 저장소에 있다.</p>
+    </section>
+    <section class="flow" id="map-object" data-flow="object">
+      <h2>객체 I/O · S3 PUT·GET</h2>
+      <p class="lane"><b>S02 S3 클라이언트</b> <span class="arrow">→</span> <b>S03 RGW</b> <span class="arrow">→</span> <b>Ceph OSD·SSD</b></p>
+      <p>RGW가 버킷과 키로 지정한 객체 요청을 받아 Ceph에 쓰거나 읽는다.</p>
+    </section>
+    <section class="flow" id="map-watch" data-flow="watch">
+      <h2>관측 · 지표 수집과 조회 설계안</h2>
+      <p class="lane"><b>S01 Grafana</b> <span class="arrow">→</span> <b>S01 Prometheus</b> <span class="arrow">→</span> <b>호스트 지표 수집기(exporter) · Ceph 지표 엔드포인트</b></p>
+      <p>Grafana는 Prometheus를 조회한다. Prometheus가 대상에 주기적으로 요청을 보내 지표를 가져온다. SSD 온도·누적 쓰기량·오류는 저장 서버에서 <code>nvme-cli</code>나 <code>smartctl</code>로 직접 확인한다.</p>
+    </section>
+  </div>
+  <p class="legend"><b>범례</b> · 화살표는 요청 방향을 뜻한다. ToR는 물리 연결을 나타낸다.</p>
+</main>
+<script>
+(() => {
+  const map = document.getElementById("mini-system-map");
+  const modes = map.querySelector(".modes");
+  const controls = [...modes.querySelectorAll("[data-route]")];
+  const panels = [...map.querySelectorAll("[data-flow]")];
+
+  function select(route) {
+    map.dataset.mode = route;
+    for (const control of controls) {
+      control.setAttribute("aria-pressed", String(control.dataset.route === route));
+    }
+    for (const panel of panels) panel.hidden = panel.dataset.flow !== route;
+  }
+
+  for (const control of controls) {
+    control.addEventListener("click", () => select(control.dataset.route));
+  }
+  select("control");
+  modes.hidden = false;
+})();
+</script>
+</body>
+</html>

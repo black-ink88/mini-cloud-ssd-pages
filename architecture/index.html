@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Mini Cloud의 물리 서버 다섯 대와 OpenStack·Ceph·관측 서비스가 어떻게 이어지는지 한 장에서 읽는다.">
+<title>Mini Cloud 전체 아키텍처 | Mini Cloud</title>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/figures.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="header">
+  <div class="shell header-inner">
+    <a href="../" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
+    <nav class="nav" aria-label="글 탐색"><a href="../overview/">기획안</a> <a href="../guide/">기초 안내</a> <a href="../operations/">구축·운영</a> <a href="../decisions/">설계 결정</a> <a href="../measurements/">성능 기록</a></nav>
+  </div>
+</header>
+<main class="shell article" id="main">
+  <header class="article-head">
+    <p class="crumb"><a href="../">홈</a> <span aria-hidden="true">/</span> <a href="../overview/">기획안</a> <span aria-hidden="true">/</span> 아키텍처</p>
+    <h1>Mini Cloud 전체 아키텍처</h1>
+    <p class="lead">S01이 시험 환경을 준비하고 S02가 시험을 실행한다. 데이터는 랙의 스위치를 통해 S03~S05의 Ceph 저장 클러스터로 간다.</p>
+  </header>
+  <article class="prose">
+    <figure class="article-figure">
+      <iframe src="../figures/system-map.html" title="물리 서버와 제어·저장·관측 경로를 선택할 수 있는 Mini Cloud 구성도"></iframe>
+      <figcaption>물리 서버 5대의 배치와 요청 경로 · <a href="../figures/system-map.html">구성도 크게 보기</a></figcaption>
+    </figure>
+    <h2>VM과 시험용 볼륨을 붙이는 제어 경로</h2>
+    <p>S01의 OpenStack이 요청을 받고 Nova가 S02에서 측정 VM을 실행한다. Cinder는 Ceph에 RBD 시험 볼륨을 만들고 Nova와 협력해 VM의 디스크로 연결한다. VM은 S02의 로컬 OS 디스크로 부팅한다.</p>
+    <h2>블록과 객체 데이터가 실제로 오가는 경로</h2>
+    <p>VM 안의 fio가 연결된 시험 볼륨을 읽고 쓰면 S02의 QEMU와 librbd가 Ceph로 요청을 전달한다. S3 요청은 S02의 클라이언트가 S03의 RGW에 보낸다. 두 경로 모두 Ceph의 OSD가 실제 SSD를 읽고 쓴다. 정상 쓰기에서는 데이터 조각의 사본을 호스트 3대에 하나씩 둔다.</p>
+    <h2>측정 중 관측하는 지표</h2>
+    <p>관측 설계안에서는 S01의 Prometheus가 호스트 지표 수집기(exporter)와 Ceph의 지표 제공 지점에 주기적으로 요청을 보내 지표를 가져온다. Grafana는 Prometheus에 저장된 지표를 조회해 측정 시각의 CPU·네트워크 사용률과 Ceph 상태를 비교한다. exporter 배치와 수집 대상은 구축 시 확정한다. <a href="https://docs.ceph.com/en/tentacle/mgr/dashboard/">Ceph 관측 구성 문서</a></p>
+    <p>SSD의 온도, 누적 쓰기량, 오류 같은 장치 상태는 저장 호스트에서 <code>nvme-cli</code>나 smartmontools의 <code>smartctl</code>로 직접 확인한다. 이런 상태를 자동 수집하려면 지원 여부를 확인하고 별도로 설정한다.</p>
+  </article>
+  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../overview/">Mini Cloud 기반 SSD 검증 환경 구축</a> <a href="../guide/">처음 읽는 Mini Cloud SSD 기술 설명서</a> <a href="../glossary/">Mini Cloud 기술 용어집</a> <a href="../operations/">Mini Cloud 설치 및 운영 가이드</a></nav>
+</main>
+<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="../#posts">전체 글</a></div></footer>
+</body>
+</html>

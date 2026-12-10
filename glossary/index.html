@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Mini Cloud 구성도, SSD 벤치마크, OpenStack·Ceph·Prometheus·Grafana 용어를 설명하는 한영 용어집.">
+<title>Mini Cloud 기술 용어집 | Mini Cloud</title>
+<link rel="stylesheet" href="../assets/site.css">
+
+<style>
+  .glossary-search { background: var(--surface); border: 1px solid var(--line); border-radius: .45rem; padding: .9rem; margin-bottom: 1.3rem; }
+  .glossary-search label { display: block; font-weight: 750; }
+  .glossary-search input { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: .35rem; padding: .45rem .65rem; margin-top: .4rem; }
+  .glossary-search output { display: block; color: var(--muted); font-size: .85rem; margin-top: .4rem; }
+  .terms + .terms { margin-top: 2rem; }
+  .terms table { min-width: 0; }
+  .terms th[scope="row"] { width: 34%; background: var(--surface); overflow-wrap: anywhere; }
+  .terms td { word-break: keep-all; overflow-wrap: anywhere; }
+  [hidden] { display: none !important; }
+  @media(max-width: 420px) { .terms :is(th,td) { padding: .48rem; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="header">
+  <div class="shell header-inner">
+    <a href="../" class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Mini Cloud</a>
+    <nav class="nav" aria-label="글 탐색"><a href="../overview/">기획안</a> <a href="../guide/">기초 안내</a> <a href="./" aria-current="page">용어집</a> <a href="../architecture/">전체 구성도</a> <a href="../operations/">구축·운영</a> <a href="../decisions/">설계 결정</a> <a href="../measurements/">성능 기록</a></nav>
+  </div>
+</header>
+<main class="shell article" id="main">
+  <header class="article-head">
+    <p class="crumb"><a href="../">홈</a> <span aria-hidden="true">/</span> 용어집</p>
+    <h1>Mini Cloud 기술 용어집</h1>
+    <p class="lead">기획안의 서버 구성도를 읽거나 SSD 시험 결과를 볼 때 나오는 용어를 정리했다. 한글 이름, 영문 이름, 약어가 함께 있다. 문서나 브라우저의 찾기로 <strong>큐 깊이</strong>, <strong>Queue Depth</strong>, <strong>IOPS</strong>처럼 검색할 수 있다.</p>
+  </header>
+  <div class="article-layout">
+    <nav class="toc glossary-topics" aria-label="용어 주제"><strong>이 글의 내용</strong><ul><li><a href="#monitoring">모니터링과 장치 진단</a></li><li><a href="#hardware">물리 장비와 가상화</a></li><li><a href="#openstack">OpenStack과 배포 도구</a></li><li><a href="#ceph">Ceph와 Block·S3 데이터 경로</a></li><li><a href="#network">네트워크와 구축 점검</a></li><li><a href="#metrics">시험 도구와 결과표</a></li><li><a href="#scope">범위 설명에 등장하는 기술</a></li></ul></nav>
+    <article class="prose">
+      <div class="glossary-search" hidden>
+        <label for="term-search">용어 찾기</label>
+        <input id="term-search" type="search" placeholder="예: 큐 깊이, Queue Depth, IOPS" autocomplete="off">
+        <output id="match-count" for="term-search" aria-live="polite"></output>
+      </div>
+      <section class="terms" id="monitoring"><h2>모니터링과 장치 진단</h2>
+<p><strong>지표를 보여 주는 흐름.</strong> Node Exporter나 Ceph 지표 엔드포인트가 수치를 노출한다. Prometheus가 주기적으로 그 수치를 가져와 시간별로 저장한다. Grafana는 Prometheus에 조회를 보내 그래프를 그린다. 예를 들어 VM fio의 처리량이 떨어졌다면, 해당 시각의 S02 CPU 사용률과 네트워크 전송량, Ceph 상태를 Grafana의 같은 시간축에서 본다. 측정값과 지표가 같이 움직였다는 사실은 원인을 좁히는 단서다. SSD가 원인인지 확인하려면 시험 조건과 장치 상태를 따로 대조한다. SSD 온도나 미디어 오류도 이 흐름에 넣으려면, 해당 값이 장치에서 제공되고 수집기가 그 값을 읽어 Prometheus에 노출하도록 구성돼 있어야 한다. 진단 도구로 터미널에서 값을 확인하는 것만으로는 대시보드에 추가되지 않는다.</p>
+<div class="table-scroll" role="region" aria-label="모니터링과 장치 진단 용어 표" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">Mini Cloud에서 무엇을 뜻하나</th></tr></thead><tbody><tr><th scope="row">지표 · Metric / 시계열 · Time Series</th><td>온도나 전송량처럼 수치로 관찰하는 항목이 지표다. 같은 지표의 값을 시각별로 모은 것이 시계열이다.</td></tr>
+<tr><th scope="row">지표 수집기 · Exporter / 엔드포인트 · Endpoint</th><td>시스템이나 장치의 값을 읽어 Prometheus가 가져갈 형식으로 내놓는 구성 요소가 Exporter다. 엔드포인트는 Prometheus가 그 값에 접근하는 주소다.</td></tr>
+<tr><th scope="row">노드 익스포터 · Node Exporter</th><td>Linux 호스트의 CPU, 메모리, 파일시스템, 디스크, 네트워크 등 운영체제 수준의 지표를 노출한다. 개별 SSD의 진단 값 제공 여부는 수집기와 장치에 달려 있다.</td></tr>
+<tr><th scope="row">Ceph 지표 · Ceph Metrics</th><td>클러스터 상태, OSD 통계 등 Ceph에서 내놓는 수치다. 사용할 엔드포인트는 실제 Ceph 릴리스와 배포 구성에 맞춰 확인한다.</td></tr>
+<tr><th scope="row">프로메테우스 · Prometheus / 스크레이프 · Scrape / PromQL</th><td>Prometheus는 등록된 대상을 주기적으로 조회해 시계열을 저장한다. 값을 가져오는 동작을 스크레이프라고 하고, 저장된 지표를 조회하는 언어가 PromQL이다.</td></tr>
+<tr><th scope="row">그라파나 · Grafana / 대시보드 · Dashboard</th><td>Grafana는 Prometheus 같은 데이터 소스를 조회해 그래프와 표를 보여 준다. 대시보드는 여러 그래프를 묶어 볼 수 있는 화면이다.</td></tr>
+<tr><th scope="row">NVMe CLI · nvme-cli / 스마트몬툴즈 · smartmontools · smartctl / SMART</th><td>nvme-cli는 NVMe 장치의 정보와 상태를 읽는 도구다. smartmontools는 장치 진단 도구 모음이며 smartctl은 지원 장치에 상태 정보를 요청하는 명령이다. SMART는 장치의 자체 상태 관찰 기술이다. 온도, 누적 쓰기량, 미디어 오류 등은 장치별로 확인한다.</td></tr>
+<tr><th scope="row">미디어 오류 · Media Errors / 누적 쓰기량 · Data Units Written</th><td>미디어 오류는 장치가 보고한 데이터 무결성 관련 오류 지표다. 누적 쓰기량은 장치가 지금까지 기록한 쓰기량으로, NVMe의 Data Units Written은 장치가 보고하는 단위에 맞춰 해석한다.</td></tr>
+<tr><th scope="row">모니터링과 벤치마크 · Monitoring and Benchmark</th><td>모니터링은 운영 상태를 관찰하고, 벤치마크는 조건을 정해 부하를 만들고 결과를 잰다. 시험 결과와 모니터링 그래프는 같은 시간대를 기록해 맞춰 본다.</td></tr></tbody></table></div>
+<p><a href="https://prometheus.io/docs/introduction/overview/">Prometheus 개요</a> · <a href="https://prometheus.io/docs/guides/node-exporter/">Node Exporter</a> · <a href="https://docs.ceph.com/en/latest/mgr/prometheus/">Ceph 지표 모듈</a> · <a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/">Grafana의 Prometheus 데이터 소스</a> · <a href="https://github.com/linux-nvme/nvme-cli">nvme-cli 프로젝트</a> · <a href="https://github.com/smartmontools/smartmontools">smartmontools 프로젝트</a></p></section>
+<section class="terms" id="hardware"><h2>물리 장비와 가상화</h2>
+<div class="table-scroll" role="region" aria-label="물리 장비와 가상화 용어 표" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">Mini Cloud에서 무엇을 뜻하나</th></tr></thead><tbody><tr><th scope="row">랙 · Rack / 노드 · Node / 클러스터 · Cluster</th><td>랙은 서버를 장착하는 장비 캐비닛이다. 여기서 노드 한 대는 물리 서버 한 대다. 여러 노드가 협력하는 시스템을 클러스터라고 한다.</td></tr>
+<tr><th scope="row">컨트롤러 · Controller / 컴퓨트 · Compute / 스토리지 · Storage</th><td>컨트롤러는 VM 생성과 볼륨 연결 등을 관리하고, 컴퓨트는 VM을 실행하며, 스토리지는 데이터를 담는다. 설계상 S01은 관리와 컴퓨트, S02는 측정용 VM과 클라이언트, S03~S05는 Ceph 저장을 맡는다.</td></tr>
+<tr><th scope="row">SSD · Solid-State Drive / NVMe</th><td>SSD는 움직이는 부품 없이 데이터를 저장하는 장치다. NVMe는 저장 장치와 통신하는 규약이다. SSD의 실제 인터페이스와 모델은 장비 사양에서 확인한다.</td></tr>
+<tr><th scope="row">시험 대상 장치 · DUT · Device Under Test / 일련번호 · Serial / WWN · World Wide Name</th><td>DUT는 시험할 SSD다. 일련번호와 WWN은 장치 식별에 쓸 수 있다. 장치 경로가 바뀔 수 있으므로 시험 전에 실제 장치와 식별값을 대조한다.</td></tr>
+<tr><th scope="row">펌웨어 · Firmware / BIOS·UEFI</th><td>펌웨어는 장치에 내장된 제어 소프트웨어다. BIOS·UEFI는 서버를 초기화하고 운영체제의 부팅을 시작하는 시스템 펌웨어다.</td></tr>
+<tr><th scope="row">OS · Operating System / Ubuntu Server / LTS · Long-Term Support</th><td>OS는 하드웨어를 관리하고 프로그램을 실행하는 운영체제다. Ubuntu Server는 이 환경의 Linux 배포판이고 LTS는 장기 지원 릴리스를 뜻한다.</td></tr>
+<tr><th scope="row">베어메탈 · Bare Metal / 가상머신 · VM · Virtual Machine</th><td>베어메탈 시험은 물리 서버 운영체제에서 시험 SSD에 직접 접근한다. VM은 물리 서버 위에서 독립 컴퓨터처럼 동작하는 실행 환경이다.</td></tr>
+<tr><th scope="row">호스트 · Host / 게스트 · Guest / vCPU</th><td>호스트는 VM을 실행하는 물리 서버, 게스트는 VM 안의 운영체제다. S02 호스트에서 돌린 rbd bench와 S02 위 게스트에서 돌린 fio는 출발점이 다르다. vCPU는 VM에 제공하는 가상 CPU 단위다.</td></tr>
+<tr><th scope="row">KVM · Kernel-based Virtual Machine / QEMU / libvirt</th><td>KVM은 Linux에서 하드웨어 가상화를 활용하는 기능이다. QEMU는 VM과 가상 디스크 같은 장치의 실행을 제공하고, libvirt는 VM을 구성하고 제어하는 관리 인터페이스를 제공한다.</td></tr></tbody></table></div>
+<p><a href="https://linux-kvm.org/page/Main_Page">KVM 프로젝트</a> · <a href="https://www.qemu.org/documentation/">QEMU 문서</a> · <a href="https://libvirt.org/docs.html">libvirt 문서</a></p></section>
+<section class="terms" id="openstack"><h2>OpenStack과 배포 도구</h2>
+<div class="table-scroll" role="region" aria-label="OpenStack과 배포 도구 용어 표" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">Mini Cloud에서 무엇을 뜻하나</th></tr></thead><tbody><tr><th scope="row">OpenStack / IaaS · Infrastructure as a Service</th><td>OpenStack은 VM, 네트워크, 볼륨을 API로 관리하는 소프트웨어다. 이런 인프라를 필요할 때 요청해 쓰는 방식이 IaaS다.</td></tr>
+<tr><th scope="row">Nova / Placement</th><td>Nova는 VM을 만들고 실행 상태를 관리한다. Placement는 호스트의 CPU·메모리 등 자원과 할당 정보를 기록해 VM을 배치할 곳을 찾는 데 쓰인다.</td></tr>
+<tr><th scope="row">Cinder / 볼륨 · Volume</th><td>Cinder는 블록 스토리지 볼륨의 생성과 연결을 관리한다. 볼륨은 VM이 디스크처럼 쓸 저장 공간이다.</td></tr>
+<tr><th scope="row">Neutron / Keystone / Horizon</th><td>Neutron은 VM 네트워크, Keystone은 인증과 서비스 찾기, Horizon은 웹 관리 화면을 담당한다.</td></tr>
+<tr><th scope="row">Glance / 이미지 · Image</th><td>Glance는 VM 부팅에 사용할 디스크 이미지의 등록과 조회를 맡는다. 이미지는 새 VM에 복제할 운영체제 원본으로 쓰인다.</td></tr>
+<tr><th scope="row">로컬 OS 디스크 · Local Boot Disk / 시험 볼륨 · Test Volume</th><td>이 설계에서 게스트의 OS는 S02 로컬 저장소의 디스크에서 부팅한다. 별도 Cinder 시험 볼륨은 Ceph RBD에 둔다. VM에서 어느 장치에 fio를 실행하느냐에 따라 측정 대상이 달라진다.</td></tr>
+<tr><th scope="row">제어 경로 · Control Plane / 데이터 경로 · Data Path</th><td>Cinder와 Nova가 볼륨을 만들고 붙이는 작업은 제어 경로에 속한다. 연결 후 게스트 쓰기는 S02의 QEMU와 librbd를 통해 Ceph로 전달된다.</td></tr>
+<tr><th scope="row">Kolla-Ansible / cephadm</th><td>Kolla-Ansible은 OpenStack 서비스 배포용 Ansible 도구다. cephadm은 Ceph 서비스를 배포하고 Ceph 클러스터를 관리하는 도구다. 여기서는 Kolla-Ansible로 설치하는 OpenStack이 별도로 구성한 Ceph를 사용한다.</td></tr></tbody></table></div>
+<p><a href="https://docs.openstack.org/install-guide/get-started-logical-architecture.html">OpenStack 논리 아키텍처</a> · <a href="https://docs.openstack.org/kolla-ansible/latest/reference/storage/external-ceph-guide.html">Kolla-Ansible 외부 Ceph 연결</a> · <a href="https://docs.ceph.com/en/latest/cephadm/">cephadm 문서</a></p></section>
+<section class="terms" id="ceph"><h2>Ceph와 Block·S3 데이터 경로</h2>
+<div class="table-scroll" role="region" aria-label="Ceph와 Block·S3 데이터 경로 용어 표" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">Mini Cloud에서 무엇을 뜻하나</th></tr></thead><tbody><tr><th scope="row">Ceph / RADOS · Reliable Autonomic Distributed Object Store / 풀 · Pool</th><td>Ceph는 여러 서버의 디스크를 묶는 분산 저장소다. RADOS는 Ceph의 분산 객체 저장 기반이고, 풀은 그 위에서 데이터를 묶고 복제 같은 정책을 적용하는 단위다.</td></tr>
+<tr><th scope="row">MON · Monitor / MGR · Manager</th><td>MON은 클러스터 구성과 상태를 나타내는 맵과 합의를 관리한다. MGR은 운영 정보와 지표를 제공하는 관리 기능을 맡는다.</td></tr>
+<tr><th scope="row">OSD · Object Storage Daemon / 주 OSD · Primary OSD / BlueStore</th><td>OSD는 장치의 데이터 읽기·쓰기와 복제에 참여한다. 주 OSD는 해당 데이터가 속한 그룹의 요청을 조정한다. BlueStore는 OSD가 디스크에 데이터를 기록하는 저장 엔진이다.</td></tr>
+<tr><th scope="row">블록 스토리지 · Block Storage / 파일시스템 · File System</th><td>블록 스토리지는 데이터를 읽고 쓸 디스크 공간을 제공한다. 파일시스템은 그 공간에서 파일 이름, 디렉터리와 데이터의 위치를 관리한다.</td></tr>
+<tr><th scope="row">RBD · RADOS Block Device / librbd</th><td>RBD는 Ceph 저장 공간을 디스크처럼 제공한다. librbd는 클라이언트 프로그램이 RBD 이미지에 I/O를 보내는 라이브러리다.</td></tr>
+<tr><th scope="row">객체 스토리지 · Object Storage / RGW · RADOS Gateway</th><td>객체 스토리지는 데이터를 이름이 붙은 객체로 저장한다. RGW는 객체 요청을 받아 RADOS에 연결하는 Ceph 서비스다. 이 구성에서는 S03이 S3 요청을 받는다.</td></tr>
+<tr><th scope="row">S3 호환 API · Simple Storage Service / S3 클라이언트 · S3 Client</th><td>S3 호환 API는 S3 방식으로 저장하고 조회하는 인터페이스다. S3 클라이언트는 이 인터페이스를 호출하는 프로그램이다. 이 시험의 요청 대상은 랙 안의 RGW다.</td></tr>
+<tr><th scope="row">버킷 · Bucket / 키 · Key / 객체 · Object</th><td>버킷은 객체를 모아 두는 단위다. 키는 버킷에서 객체를 찾는 전체 이름이다. 예를 들어 <code>ssd-test</code> 버킷의 <code>run01/sample.bin</code> 키로 파일 바이트가 담긴 객체를 찾는다. <code>/</code>도 키의 일부다.</td></tr>
+<tr><th scope="row">PUT / GET</th><td>PUT으로 객체를 저장하고 GET으로 같은 버킷과 키의 객체를 내려받는다. 내려받은 바이트를 원본과 비교해 데이터 경로를 검증할 수 있다.</td></tr>
+<tr><th scope="row">복제 · Replication / 복제 크기 · Replica Size / 최소 크기 · min_size</th><td>풀의 <code>size=3</code>은 같은 데이터의 사본을 총 3개 두는 설계다. <code>min_size=2</code>는 풀이 I/O를 허용하기 위해 요구하는 최소 사본 수다. 가용성은 클러스터의 다른 상태에도 영향을 받는다. 실제 값은 풀 설정에서 확인한다.</td></tr>
+<tr><th scope="row">장애 도메인 · Failure Domain / 복구 · Recovery</th><td>장애 도메인은 함께 멈출 수 있는 장비의 단위다. 호스트 단위 분산은 서로 다른 서버에 사본을 둔다. 저장 호스트가 둘만 남으면 세 번째 호스트를 되살리거나 보충해야 3개 호스트에 다시 분산할 수 있다.</td></tr>
+<tr><th scope="row">복제와 백업 · Replication and Backup</th><td>복제는 같은 시점의 데이터를 여러 장비로 분산한다. 백업은 삭제나 손상 전의 데이터를 다시 꺼낼 수 있도록 별도로 보관한다.</td></tr>
+<tr><th scope="row">단일 장애점 · SPOF · Single Point of Failure / 고가용성 · HA · High Availability</th><td>SPOF는 부품 하나가 멈추면 특정 서비스가 끊기는 지점이다. HA는 장애가 있어도 서비스를 이어 가도록 설계하는 방식이다. 이 설계에서는 S01 중단 시 VM 생성 같은 제어 작업에 영향이 생길 수 있다.</td></tr></tbody></table></div>
+<p><a href="https://docs.ceph.com/en/tentacle/architecture/">Ceph 저장 아키텍처</a> · <a href="https://docs.ceph.com/en/latest/rados/operations/pools/">Ceph 풀 설정</a> · <a href="https://docs.ceph.com/en/latest/radosgw/s3/">Ceph S3 API</a></p></section>
+<section class="terms" id="network"><h2>네트워크와 구축 점검</h2>
+<div class="table-scroll" role="region" aria-label="네트워크와 구축 점검 용어 표" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">Mini Cloud에서 무엇을 뜻하나</th></tr></thead><tbody><tr><th scope="row">NIC · Network Interface Controller / ToR · Top of Rack</th><td>NIC는 서버의 네트워크 연결 장치다. ToR은 같은 랙의 서버를 연결하는 스위치를 가리킨다.</td></tr>
+<tr><th scope="row">관리망 · Management Network / 저장망 · Storage Network / Provider Network</th><td>관리망은 관리 통신, 저장망은 스토리지 통신에 사용한다. Provider Network는 OpenStack의 가상 네트워크를 물리 네트워크에 연결하는 방식이다.</td></tr>
+<tr><th scope="row">IP · Internet Protocol / VLAN · Virtual LAN / MTU · Maximum Transmission Unit</th><td>IP 주소는 통신 대상을 식별한다. VLAN은 같은 물리 장비에서 네트워크를 논리적으로 나눈다. MTU는 해당 링크에서 한 번에 전달할 패킷 크기의 한도다.</td></tr>
+<tr><th scope="row">SSH · Secure Shell / NTP · Network Time Protocol</th><td>SSH는 서버에 원격 접속하는 데 쓰이고, NTP는 여러 서버의 시간을 맞춘다. 시각이 맞아야 시험 결과와 관측 지표를 맞춰 보기 쉽다.</td></tr>
+<tr><th scope="row">iperf3 / 링크 대역폭 · Link Bandwidth</th><td>iperf3는 두 지점 사이에서 가능한 네트워크 전송량을 점검하는 도구다. 링크 대역폭은 연결이 제공하는 전송 용량으로 SSD의 실제 I/O 처리량과는 측정 대상이 다르다.</td></tr></tbody></table></div>
+<p><a href="https://docs.openstack.org/neutron/latest/admin/intro-os-networking.html">Neutron 네트워크 개요</a> · <a href="https://software.es.net/iperf/">iperf3 문서</a></p></section>
+<section class="terms" id="metrics"><h2>시험 도구와 결과표</h2>
+<div class="table-scroll" role="region" aria-label="시험 도구와 결과표 용어 표" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">Mini Cloud에서 무엇을 뜻하나</th></tr></thead><tbody><tr><th scope="row">기준값 · Baseline / I/O · Input/Output</th><td>기준값은 조건이 다른 측정과 비교할 출발점이다. 이번 기준값은 SSD를 Ceph에 편입하기 전에 읽고 써서 얻는다. I/O는 읽기·쓰기 작업을 뜻한다.</td></tr>
+<tr><th scope="row">fio · Flexible I/O Tester / rbd bench / Warp</th><td>fio는 물리 SSD나 VM 볼륨의 I/O를 시험한다. rbd bench는 RBD 이미지에 I/O 부하를 준다. Warp는 S3 객체 PUT·GET 등 객체 API 작업을 시험한다.</td></tr>
+<tr><th scope="row">IOPS · Input/Output Operations per Second / 객체 ops/s · Object Operations per Second</th><td>IOPS는 초당 완료한 블록 I/O 건수다. 객체 ops/s는 초당 완료한 S3 요청 수다. 서로 직접 비교하기 전에 한 건의 크기와 요청 종류를 확인한다.</td></tr>
+<tr><th scope="row">처리량 · Throughput / MiB/s · MB/s</th><td>처리량은 초당 옮긴 데이터 양이다. 1 MiB는 1,048,576바이트이고 1 MB는 1,000,000바이트다. 요청 크기가 모두 같으면 초당 완료 건수에 건당 크기를 곱해 처리량을 계산할 수 있다.</td></tr>
+<tr><th scope="row">지연시간 · Latency / 평균 · Average / P99 · 99th Percentile</th><td>지연시간은 요청 한 건에 걸린 시간이다. P99가 8 ms인 예에서는 요청의 약 99%가 8 ms 이내에 끝났다는 뜻이다. 평균은 지연시간 전체의 평균이며 느린 요청 쪽의 경계를 알려 주는 P99와 읽는 목적이 다르다.</td></tr>
+<tr><th scope="row">블록 크기 · Block Size / 객체 크기 · Object Size</th><td>블록 크기는 블록 I/O 한 건의 데이터 양이다. 객체 크기는 S3 요청의 객체 하나에 담긴 양이다. 둘 다 처리량을 해석하는 조건이다.</td></tr>
+<tr><th scope="row">큐 깊이 · Queue Depth / 동시성 · Concurrency / 작업 수 · Job Count</th><td>큐 깊이는 완료를 기다리는 I/O 수를 뜻하고, 동시성은 동시에 진행하는 요청이나 작업의 수다. fio의 작업 수를 바꾸면 여러 작업의 I/O가 겹친다. 설정값과 관측된 동시 상태가 같았는지는 출력에서 확인한다.</td></tr>
+<tr><th scope="row">N/A · Not Available / 미측정 · Not Measured</th><td>N/A는 도구가 결과 항목을 제공하지 않는 등 쓸 수 있는 값이 없음을 뜻한다. 미측정은 시험 결과가 아직 확보되지 않았다는 상태다. 두 표기 모두 측정값 0을 뜻하지 않는다.</td></tr></tbody></table></div>
+<p><a href="https://fio.readthedocs.io/en/latest/fio_doc.html">fio 문서</a> · <a href="https://docs.ceph.com/en/latest/man/8/rbd/">Ceph rbd 명령</a> · <a href="https://github.com/minio/warp">Warp 프로젝트</a></p></section>
+<section class="terms" id="scope"><h2>범위 설명에 등장하는 기술</h2>
+<div class="table-scroll" role="region" aria-label="범위 설명에 등장하는 기술 용어 표" tabindex="0"><table><thead><tr><th scope="col">이름</th><th scope="col">간단한 뜻</th></tr></thead><tbody><tr><th scope="row">Kubernetes / Rook</th><td>Kubernetes는 컨테이너화한 애플리케이션을 관리하고, Rook은 Kubernetes 안에서 Ceph 같은 저장소 운영을 자동화한다.</td></tr>
+<tr><th scope="row">MinIO / CephFS · Ceph File System</th><td>MinIO는 독립된 S3 호환 객체 스토리지 제품이다. CephFS는 Ceph 위에서 여러 클라이언트에 공유 파일시스템을 제공한다.</td></tr>
+<tr><th scope="row">NVMe-oF · NVMe over Fabrics / RDMA · Remote Direct Memory Access / SPDK · Storage Performance Development Kit</th><td>NVMe-oF는 네트워크 너머의 NVMe 저장소에 접근하는 표준이다. RDMA는 지원되는 네트워크에서 상대 메모리로 데이터를 직접 옮기는 기술이다. SPDK는 사용자 공간에서 고성능 스토리지 애플리케이션을 구현하기 위한 도구 모음이다.</td></tr>
+<tr><th scope="row">Controller HA · 제어부 고가용성 / SSD 내구성 · Endurance</th><td>Controller HA는 제어부의 장애에도 서비스를 이어 가도록 구성한다. SSD 내구성은 반복 쓰기 등 사용 누적에 따라 얼마나 장치가 견디는지를 가리킨다.</td></tr></tbody></table></div>
+<p><a href="https://kubernetes.io/docs/concepts/overview/">Kubernetes 개요</a> · <a href="https://rook.io/docs/rook/latest-release/Getting-Started/intro/">Rook 문서</a> · <a href="https://docs.ceph.com/en/latest/cephfs/">CephFS 문서</a> · <a href="https://spdk.io/doc/about.html">SPDK 개요</a></p></section>
+    </article>
+  </div>
+  <nav class="more" aria-label="관련 글"><strong>관련 글</strong><a href="../guide/">처음 읽는 Mini Cloud SSD 기술 설명서</a><a href="../architecture/">Mini Cloud 전체 아키텍처</a><a href="../operations/">Mini Cloud 설치 및 운영 가이드</a><a href="../measurements/">SSD 검증 조건과 결과 기록표</a></nav>
+</main>
+<footer class="footer"><div class="shell"><span>Mini Cloud · SSD 기술 블로그</span><a href="../#posts">전체 글</a></div></footer>
+
+<script>
+  const searchPanel = document.querySelector(".glossary-search");
+  const query = document.querySelector("#term-search");
+  const matches = document.querySelector("#match-count");
+  const sections = [...document.querySelectorAll(".terms")];
+  const topicLinks = [...document.querySelectorAll(".glossary-topics a")];
+  const normalizeTerm = text => text.normalize("NFKC").toLocaleLowerCase("ko-KR").replace(/[\s·.\-_/]+/g, "");
+  const indexedSections = sections.map(section => ({
+    section,
+    linkItem: topicLinks.find(link => link.hash === "#" + section.id).parentElement,
+    rows: [...section.querySelectorAll("tbody tr")].map(row => ({
+      row,
+      term: normalizeTerm(row.querySelector("th").textContent)
+    }))
+  }));
+
+  function filterTerms() {
+    const keyword = normalizeTerm(query.value.trim());
+    let total = 0;
+    for (const { section, linkItem, rows } of indexedSections) {
+      let visible = 0;
+      for (const { row, term } of rows) {
+        row.hidden = keyword !== "" && !term.includes(keyword);
+        if (!row.hidden) visible++;
+      }
+      section.hidden = visible === 0;
+      linkItem.hidden = visible === 0;
+      total += visible;
+    }
+    matches.textContent = total ? total + "개 항목" : "검색 결과가 없습니다. 한글 이름이나 영문 약어를 확인해 보세요.";
+  }
+
+  searchPanel.hidden = false;
+  query.addEventListener("input", filterTerms);
+  filterTerms();
+</script>
+</body>
+</html>
