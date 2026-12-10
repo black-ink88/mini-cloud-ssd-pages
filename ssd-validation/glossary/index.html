@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mini Cloud SSD 검증 설계의 물리 연결, OpenStack 내부, Ceph, 시험 방법과 모니터링을 그림과 실제적인 예시로 설명한다.">
+  <meta name="theme-color" content="#f7f8fa">
+  <title>Mini Cloud SSD 검증 · 기술 용어집</title>
+  <style>
+:root { color-scheme:light; --ink:#192435; --copy:#354961; --muted:#506277; --line:#dce4ee; --blue:#284f88; --soft:#edf3fd; --mint:#e8f5ef; --amber:#fcf1df; --violet:#f0edf8; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif; line-height:1.64; scroll-padding-top:14px; }
+* { box-sizing:border-box; }
+body { margin:0; background:#f7f8fa; color:var(--ink); }
+h1,h2,h3,h4,p,figure,dl,dd,blockquote { margin:0; }
+a { color:var(--blue); text-decoration-color:#a5b7d2; text-underline-offset:.2em; }
+a:hover { text-decoration-color:currentColor; }
+button,input { font:inherit; }
+:focus-visible { outline:2px solid #3765a8; outline-offset:3px; }
+[hidden] { display:none!important; }
+.skip { position:fixed; left:8px; top:8px; transform:translateY(-150%); z-index:2; padding:6px 10px; background:white; }
+.skip:focus { transform:none; }
+.gl-paper { width:min(100% - 90px,1036px); margin:23px auto; padding:44px clamp(24px,6vw,73px) 25px; background:white; border:1px solid #dfe5ed; border-radius:11px; }
+.gl-kicker { font-size:13px; font-weight:750; color:var(--blue); }
+.gl-kicker span { margin-left:9px; padding-left:9px; border-left:1px solid #b8c9e0; color:var(--muted); font-weight:630; }
+.gl-cover h1 { margin-top:12px; font-size:clamp(35px,5vw,50px); line-height:1.13; letter-spacing:-.054em; word-break:keep-all; }
+.gl-lede { max-width:66ch; margin-top:12px; font-size:17px; color:var(--copy); word-break:keep-all; }
+.gl-cover-links { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin-top:17px; }
+.gl-cover-links a { display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:730; }
+.gl-cover-links .gl-primary { background:var(--blue); color:#fff; padding:0 12px; border-radius:6px; text-decoration:none; }
+.gl-nav { display:grid; grid-template-columns:1fr; align-items:center; margin:19px 0 17px; padding:5px 0; border-block:1px solid var(--line); }
+.gl-nav div { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px; }
+.gl-nav a { display:inline-flex; align-items:center; min-height:38px; font-size:13px; font-weight:720; white-space:nowrap; }
+.gl-search { margin:0 0 20px; padding:13px 14px 10px; border:1px solid #d9e3f1; border-radius:8px; background:#f6f9fd; }
+.gl-search label { display:block; margin-bottom:5px; color:var(--blue); font-size:14px; font-weight:730; }
+.gl-input { display:flex; gap:6px; }
+.gl-input input { width:min(100%,490px); min-width:0; min-height:44px; padding:6px 9px; border:1px solid #a9bcd5; border-radius:6px; color:var(--ink); background:#fff; }
+.gl-input button { padding:5px 11px; min-height:44px; border:1px solid #a9bcd5; border-radius:6px; background:white; color:var(--blue); font-weight:650; white-space:nowrap; }
+.gl-search p { min-height:19px; margin-top:5px; font-size:12px; color:var(--muted); }
+.gl-no-results { padding:16px 0 27px; color:var(--copy); }
+.term-topic { padding-block:25px 26px; border-top:1px solid var(--line); }
+.term-topic h2 { margin-bottom:8px; font-size:clamp(23px,3.4vw,29px); line-height:1.22; letter-spacing:-.045em; word-break:keep-all; }
+.term-topic>p { max-width:74ch; color:var(--copy); word-break:keep-all; }
+.terms { display:grid; grid-template-columns:minmax(136px,26%) minmax(0,1fr); margin:15px 0 0; border-top:1px solid var(--line); }
+.terms dt,.terms dd { padding:9px 8px 9px 0; border-bottom:1px solid var(--line); line-height:1.54; font-size:14px; word-break:keep-all; overflow-wrap:anywhere; }
+.terms dt { color:#23476d; font-weight:760; }
+.terms dd { padding-left:9px; color:var(--copy); }
+.terms dd p + p { margin-top:4px; }
+.term-topic .caution { margin-top:10px; padding:8px 0 8px 11px; border-left:2px solid #b47e41; color:#614a31; font-size:13px; }
+.gl-diagram { margin:12px 0 0; padding:10px 12px 9px; background:#f9fbfe; border:1px solid #dce5f1; border-radius:8px; }
+.gl-diagram h3 { margin-bottom:8px; font-size:16px; letter-spacing:-.026em; }
+.gl-diagram figcaption { margin-top:8px; font-size:13px; color:var(--muted); word-break:keep-all; }
+.gl-node { padding:8px 7px; background:var(--soft); border:1px solid #c2d4ed; border-radius:6px; min-width:0; text-align:center; line-height:1.34; color:#23476e; word-break:keep-all; overflow-wrap:anywhere; }
+.gl-node b,.gl-node strong { font-size:14px; display:block; }
+.gl-node span { display:block; margin-top:3px; color:#425872; font-size:12px; }
+.gl-node.storage { background:var(--mint); border-color:#b8dbcf; color:#225d4a; }
+.gl-node.object { background:var(--amber); border-color:#e7cfae; color:#6b4a23; }
+.gl-node.neutral { background:#f0f3f7; border-color:#cbd7e7; color:#395373; }
+.gl-chain { display:grid; grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr) 24px minmax(0,1fr); align-items:stretch; gap:4px; }
+.gl-chain.duo { grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr); }
+.gl-chain + .gl-cap, .gl-figure-group + .gl-figure-group { margin-top:10px; }
+.gl-cap { font-size:12px; font-weight:760; color:var(--blue); margin-bottom:4px; }
+.gl-arrow { display:grid; place-items:center; color:#416991; font-weight:700; font-size:17px; }
+.diagram-join { display:flex; align-items:center; justify-content:center; min-height:22px; color:#42698a; font-weight:700; }
+.copies { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; text-align:center; }
+.copies .gl-node { font-size:13px; }
+.metric-note { background:#eaf4fc; padding:8px 9px; border-radius:6px; color:#28537b; font-size:14px; font-weight:720; overflow-wrap:anywhere; }
+.metric-note + p { margin-top:6px; color:var(--muted); font-size:13px; }
+.obs-pair { display:grid; grid-template-columns:minmax(105px,1fr) minmax(75px,.52fr) minmax(105px,1fr); align-items:center; gap:6px; }
+.obs-pair + .obs-pair { margin-top:5px; }
+.obs-messages { display:grid; text-align:center; font-size:11px; font-weight:700; color:#41698a; line-height:1.45; }
+.obs-messages span:last-child { color:#526a60; }
+.gl-footer { border-top:1px solid var(--line); padding-top:13px; }
+.gl-footer h2 { font-size:15px; margin-bottom:4px; }
+.gl-footer nav,.gl-footer p { display:flex; flex-wrap:wrap; gap:4px 13px; font-size:13px; }
+.gl-footer p { margin-top:8px; }
+@media(max-width:900px) { .gl-paper { width:calc(100% - 56px); padding-inline:25px; } .gl-nav { grid-template-columns:1fr; } }
+@media(max-width:640px) {
+  .gl-paper { width:100%; margin:0; padding:25px 17px 18px; border:0; border-radius:0; }
+  .gl-cover h1 { font-size:clamp(30px,9vw,38px); }
+  .gl-lede { font-size:15px; }
+  .gl-nav div { gap:0 10px; }
+  .gl-nav a { font-size:12px; }
+  .terms { grid-template-columns:1fr; }
+  .terms dt { border-bottom:0; padding:8px 0 3px; }
+  .terms dd { padding:0 0 7px; }
+  .gl-diagram { padding:8px; }
+  .gl-node { padding:6px 4px; }
+  .gl-node b,.gl-node strong { font-size:12px; }
+  .gl-node span { font-size:11px; }
+  .gl-chain { grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr) 12px minmax(0,1fr); gap:2px; }
+  .gl-chain.duo { grid-template-columns:minmax(0,1fr) 15px minmax(0,1fr); }
+  .gl-arrow { font-size:13px; }
+  .obs-pair { grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr); gap:3px; }
+}
+@media print { body { background:white; } .gl-paper { margin:0; border:0; padding:0; width:100%; } .gl-cover-links,.gl-search,.gl-nav { display:none!important; } .gl-diagram { print-color-adjust:exact; break-inside:avoid; } }
+.join-inputs { display:block; width:100%; height:22px; }
+.join-inputs path { stroke-linecap:round; }
+/* The diagrams reuse a restrained palette for management, storage and S3. */
+.visual { padding:18px; margin-top:18px; background:#f7f9fc; }
+.visual h3 { font-size:clamp(16px,2.1vw,20px); line-height:1.35; margin-bottom:13px; word-break:keep-all; }
+.visual figcaption { margin-top:12px; }
+.visual small { display:block; color:var(--muted); line-height:1.45; word-break:keep-all; }
+.visual b,.visual strong { overflow-wrap:anywhere; }
+.visual p,.visual span { word-break:keep-all; }
+.reading-notes { margin-block:18px; max-width:73ch; }
+.reading-notes h3 { font-size:17px; margin-bottom:5px; }
+.reading-notes p { color:var(--copy); word-break:keep-all; }
+.reading-notes p+p { margin-top:7px; }
+.rack-switch { display:grid; place-items:center; min-height:68px; padding:10px 0 7px; background:#21374e; color:#fff; border:1px solid #21374e; border-radius:7px; text-align:center; }
+.rack-switch b,.rack-switch span { display:block; line-height:1.3; }
+.rack-switch span { font-size:12px; color:#dbe5ef; margin-top:3px; }
+.port-panel { display:grid; width:55%; grid-template-columns:repeat(5,1fr); justify-items:center; margin-top:6px; }
+.port-panel i { width:15px; height:7px; background:#a3bed6; border:1px solid #e4eef9; border-radius:2px; box-shadow:inset 0 -2px #4e6d8d; }
+.wiring { display:block; width:100%; height:clamp(26px,5.5vw,46px); }
+.wiring path { fill:none; stroke:#70859d; stroke-width:1.4; vector-effect:non-scaling-stroke; }
+.rack-five { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; text-align:center; }
+.rack-five>div { display:grid; align-content:start; justify-items:center; min-width:0; min-height:50px; padding:6px 1px; border-top:3px solid #7797bd; border-radius:4px; background:#eaf0f8; color:#23476e; }
+.rack-five .store { border-color:#65a38c; color:#225d4a; background:#e4f1ea; }
+.rack-five b { font-size:clamp(12px,2vw,16px); }
+.rack-five span { font-size:clamp(10px,1.4vw,13px); line-height:1.21; }
+.net-lanes { display:grid; gap:5px; }
+.net-lanes>div { min-width:0; display:grid; align-items:center; grid-template-columns:118px minmax(135px,.88fr) minmax(0,1.3fr); gap:6px 12px; padding:7px 8px; background:#fff; border:1px solid #e1e8f0; border-radius:4px; font-size:13px; }
+.net-lanes>div>p { color:var(--copy); }
+.net-label { border-left:3px solid #6483b1; background:#e8eff8; color:#2d507b; padding:5px 7px; border-radius:3px; }
+.net-label.service,.layer-rows li.service { border-color:#a97a43; background:#f7ead8; color:#705025; }
+.net-label.data,.layer-rows li.data { border-color:#55967c; background:#e2f0e9; color:#255d4b; }
+.vm-frame { border:1px solid #adbacb; border-radius:7px; padding:9px; background:#fff; }
+.vm-title { display:flex; align-items:center; gap:8px; margin-bottom:7px; font-size:14px; }
+.device-mark { flex:0 0 24px; height:20px; border:2px solid #5a789b; border-radius:3px; background:linear-gradient(#dce7f2 57%,#5a789b 58%,#5a789b 70%,#f4f8fd 71%); }
+.disk-branches { display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:center; }
+.disk-branches>div { padding:8px 6px; display:grid; align-content:center; border:1px solid #d2deec; background:#edf2f8; border-radius:5px; }
+.disk-branches .test { color:#205d4a; background:#e6f4eb; border-color:#adcfc0; }
+.disk-branches span { display:block; color:var(--copy); font-size:12px; }
+.disk-targets { padding-inline:10px; }
+.disk-targets>div { position:relative; margin-top:24px; }
+.disk-targets>div::before { position:absolute; color:#486280; content:"↓"; top:-24px; left:50%; transform:translateX(-50%); font-weight:700; }
+.request-examples { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+.request-examples>div { padding:11px; border-radius:5px; background:#e9f0f9; border-top:3px solid #7595b9; font-size:13px; }
+.request-examples .object-example { background:#faefdd; border-color:#b88953; }
+.request-examples h4 { font-size:clamp(14px,1.7vw,16px); word-break:keep-all; margin-bottom:3px; }
+.block-cells { display:grid; grid-template-columns:repeat(5,1fr); gap:3px; text-align:center; margin-block:9px; font-variant-numeric:tabular-nums; }
+.block-cells>* { padding:4px 0; border:1px solid #baccdf; border-radius:3px; }
+.block-cells strong { color:#fff; border-color:#315987; background:#315987; }
+.object-file { display:grid; grid-template-columns:auto 1fr; gap:4px; margin-block:9px; }
+.object-file span { padding:4px 5px; border:1px solid #d7b998; border-radius:3px; overflow-wrap:anywhere; }
+.replica-chart { display:grid; gap:5px; }
+.replica-chart>div { display:grid; grid-template-columns:minmax(94px,.4fr) minmax(0,1fr); align-items:center; gap:6px; font-size:13px; }
+.replica-set { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
+.replica-set span { padding:6px 2px; background:#e2f1e9; color:#26614e; text-align:center; border:1px solid #afcebd; border-radius:4px; }
+.replica-set .offline { color:#6e5248; border-color:#c7a99e; background:repeating-linear-gradient(135deg,#f7efed,#f7efed 4px,#eee0dc 4px,#eee0dc 6px); }
+.layer-rows { display:grid; gap:5px; }
+.layer-rows>div { display:grid; grid-template-columns:minmax(120px,.45fr) minmax(0,1.55fr); gap:8px; padding:7px; border:1px solid #e0e7f0; border-radius:4px; background:#fff; align-items:center; }
+.layer-rows header { padding-left:3px; }
+.layer-rows header b { font-size:14px; }
+.layer-rows ol { margin:0; padding:0; display:flex; list-style:none; gap:14px; align-items:stretch; }
+.layer-rows li { display:grid; place-content:center; position:relative; min-width:0; border:1px solid #d1dfed; padding:4px 6px; border-radius:4px; background:#edf2f9; font-size:12px; text-align:center; word-break:normal; overflow-wrap:anywhere; }
+.layer-rows li:not(:last-child)::after { content:"→"; color:#486280; position:absolute; right:-13px; top:50%; transform:translateY(-50%); }
+.percentile-rows { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.percentile-rows>div { min-width:0; padding:10px; background:white; border:1px solid #dbe5f1; border-radius:5px; }
+.sample-dots { display:block; width:100%; height:auto; max-width:285px; margin-block:5px; }
+.percentile-stat { display:flex; flex-wrap:wrap; gap:3px 13px; padding-top:4px; color:#3d5672; font-size:13px; }
+.percentile-stat .slow { color:#8a481f; font-weight:700; }
+.metric-chart { --chart-label:116px; display:grid; gap:5px; border:1px solid #dbe5f1; padding:8px; border-radius:5px; background:#fff; }
+.timeline-row { display:grid; grid-template-columns:var(--chart-label) minmax(0,1fr); align-items:center; gap:6px; font-size:13px; }
+.chart-ticks { position:relative; display:flex; justify-content:space-between; margin-left:calc(var(--chart-label) + 6px); font-variant-numeric:tabular-nums; }
+.chart-ticks small:nth-child(2) { position:absolute; left:53.33%; transform:translateX(-50%); }
+.track { height:52px; position:relative; background:linear-gradient(90deg,#eaf0f8 0 1px,transparent 1px 53.33%,#d8e3f0 53.33% calc(53.33% + 1px),transparent calc(53.33% + 1px)); border-right:1px solid #eaf0f8; }
+.track svg { width:100%; height:100%; display:block; }
+.recovery-track { height:32px; }
+.recovery-track span { position:absolute; left:45%; width:29%; top:4px; padding:3px 1px; border-inline-start:2px solid #58866d; background:#e2efe7; color:#265742; font-size:11px; text-align:center; white-space:nowrap; }
+.interpret { margin:9px 0 0; padding-left:22px; color:var(--copy); font-size:14px; word-break:keep-all; }
+.interpret li+li { margin-top:5px; }
+.os-client { display:grid; grid-template-columns:1fr 20px 1fr; gap:5px; text-align:center; align-items:center; }
+.os-client div { padding:7px 4px; border:1px solid #cdddef; background:#fff; border-radius:4px; }
+.os-client b,.os-client small,.os-apis b,.os-apis small { display:block; }
+.os-client>span { color:#416991; font-weight:750; }
+.os-wire { text-align:center; color:#405d7b; font-size:12px; font-weight:700; padding-block:4px; }
+.os-wire::after { content:"↓"; display:block; color:#416991; line-height:1; }
+.os-frame { padding:10px; border:1px solid #a9bfd8; background:#ebf1f9; border-radius:6px; }
+.os-title,.os-worker { display:flex; gap:4px 12px; align-items:baseline; flex-wrap:wrap; margin-bottom:7px; }
+.os-apis,.os-support { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+.os-apis>div,.os-support>div { padding:6px; background:#fff; border:1px solid #d2dfef; border-radius:4px; text-align:center; }
+.os-support { grid-template-columns:1fr 1fr; margin-top:8px; }
+.os-support>div { background:#e6edf9; border-color:#c2d2ed; }
+.os-support>div.database { background:#f0edf8; border-color:#d7cfe9; }
+.os-support b { display:block; font-size:clamp(17px,2.5vw,22px); }
+.os-support i { font-style:normal; }
+.os-support span { display:block; color:#3c5576; font-weight:700; font-size:12px; }
+.os-helper { padding:7px 2px 0; color:#33516e; line-height:1.45; font-size:12px; word-break:keep-all; }
+.os-helper span { margin-left:6px; color:var(--muted); }
+.os-worker { padding:9px; margin:0; border:1px solid #b6d3c6; border-radius:5px; background:#e7f3ec; color:#255d4b; }
+.os-worker span { flex:1 1 250px; min-width:0; }
+.os-worker strong { display:block; }
+@media(max-width:640px) {
+  .visual { padding:10px; margin-top:13px; }
+  .visual h3 { margin-bottom:8px; }
+  .net-lanes>div { grid-template-columns:minmax(80px,.62fr) minmax(0,1fr); gap:3px 7px; }
+  .net-lanes>div>p { grid-column:2; font-size:12px; }
+  .os-client b,.os-apis b,.os-worker strong { font-size:13px; }
+  .os-client small,.os-apis small,.os-support small { font-size:11px; }
+  .os-frame { padding:7px; }
+  .os-apis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .os-helper span { display:block; margin:2px 0 0; }
+  .request-examples { grid-template-columns:1fr; gap:6px; }
+  .replica-chart>div { grid-template-columns:minmax(70px,.34fr) minmax(0,1fr); font-size:12px; }
+  .replica-set strong { display:block; }
+  .layer-rows>div { grid-template-columns:minmax(0,1fr); gap:3px; }
+  .layer-rows header { display:flex; flex-wrap:wrap; gap:6px; align-items:baseline; }
+  .layer-rows ol { gap:12px; }
+  .layer-rows li { font-size:11px; padding:4px 3px; }
+  .layer-rows li:not(:last-child)::after { right:-11px; }
+  .percentile-rows { gap:6px; }
+  .percentile-rows>div { padding:7px; }
+  .metric-chart { --chart-label:80px; }
+  .timeline-row,.interpret { font-size:12px; }
+}
+</style>
+</head>
+<body>
+  <a class="skip" href="#content">본문으로 건너뛰기</a>
+  <main id="content" class="gl-paper">
+    <header class="gl-cover">
+      <p class="gl-kicker">Mini Cloud SSD 검증 <span>구축 전 설계</span></p>
+      <h1>Mini Cloud 기술 용어집</h1>
+      <p class="gl-lede">서버 다섯 대를 연결하고 VM을 만든 뒤, 시험 데이터가 SSD에 닿기까지를 따라갑니다. 끝에서는 읽기·쓰기 성능을 어떤 숫자로 보고, 문제가 발생한 순간에 무엇부터 확인하는지 살펴봅니다.</p>
+      <div class="gl-cover-links">
+        <a class="gl-primary" href="#rack">그림과 용어부터 읽기</a>
+        <a href="../">설계 본문 열기</a>
+      </div>
+    </header>
+
+    <nav class="gl-nav" aria-label="페이지 목차">
+      <div><a href="#rack">랙과 네트워크</a><a href="#cloud">OpenStack과 VM</a><a href="#openstack-internals">OpenStack 내부 구조</a><a href="#ceph">Ceph와 저장 방식</a><a href="#tests">시험 도구와 수치</a><a href="#observe">모니터링과 SSD 상태</a></div>
+    </nav>
+
+    <section class="gl-search" aria-label="용어 검색" hidden data-search>
+      <label for="term-query">용어 찾기</label>
+      <div class="gl-input"><input id="term-query" type="search" placeholder="예: Cinder, 복제, 지연시간" autocomplete="off" aria-controls="gl-terms"><button type="button" data-clear hidden>지우기</button></div>
+      <p data-search-results role="status" aria-live="polite"></p>
+    </section>
+    <div id="gl-terms">
+<section class="term-topic" id="rack" aria-labelledby="rack-title">
+  <h2 id="rack-title">장비와 네트워크</h2>
+  <p>Mini Cloud는 한 랙 안의 서버 다섯 대로 만든다. S01은 자원을 배정하고 S02는 시험을 보낸다. S03~S05에는 실제로 데이터를 기록할 시험 SSD가 있다. 같은 스위치를 거쳐도 서버를 관리하는 통신과 시험 데이터를 나르는 통신은 용도가 다르다.</p>
+  <figure class="gl-diagram visual" id="rack-wiring">
+  <h3>ToR 하나에 물리 서버 다섯 대가 연결된다</h3>
+  <div class="rack-switch">
+    <div><b>ToR 스위치</b><span>서버의 NIC와 케이블로 연결</span></div>
+    <div class="port-panel" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <svg class="wiring" viewBox="0 0 500 46" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M140 0V18H50V46M195 0V29H150V46M250 0V46M305 0V29H350V46M360 0V18H450V46"/>
+  </svg>
+  <div class="rack-five">
+    <div><b>S01</b><span>클라우드<br>제어</span></div>
+    <div><b>S02</b><span>시험 VM<br>실행</span></div>
+    <div class="store"><b>S03</b><span>시험 SSD<br>· RGW</span></div>
+    <div class="store"><b>S04</b><span>시험 SSD</span></div>
+    <div class="store"><b>S05</b><span>시험 SSD</span></div>
+  </div>
+  <figcaption>회색 선은 서버별 물리 연결을 간략히 그린 것이다. 실제 케이블 수와 스위치 포트 번호는 현장에서 확인한다. S01은 제어와 컴퓨트를 겸하고, 시험 VM은 S02에 둔다.</figcaption>
+</figure>
+<figure class="gl-diagram visual" id="rack-networks">
+  <h3>같은 스위치를 쓰는 세 종류의 통신</h3>
+  <div class="net-lanes">
+    <div><b class="net-label manage">관리망</b><div><strong>S01~S05</strong><small>서버 운영과 지표 수집</small></div><p>Prometheus가 각 서버의 상태를 가져온다.</p></div>
+    <div><b class="net-label service">서비스망 후보</b><div><strong>S02 → S03</strong><small>S3 클라이언트와 RGW</small></div><p>S02에서 S03의 RGW 주소로 객체를 올린다.</p></div>
+    <div><b class="net-label data">스토리지망</b><div><strong>S02 ↔ S03~S05</strong><small>RBD 접근 · Ceph 복제</small></div><p>VM 쓰기가 저장 서버로 가고, 저장 서버끼리 사본을 만든다.</p></div>
+  </div>
+  <figcaption>S01의 Cinder도 Ceph에 접근할 경로가 필요하다. VLAN, MTU, RGW 접속망과 Ceph 클라이언트·복제망의 분리는 구축 때 정한다.</figcaption>
+</figure>
+  <div class="reading-notes">
+    <h3>링크 속도와 실제 전송 속도를 둘 다 확인하는 이유</h3>
+    <p>서버 NIC와 ToR에 표시된 링크 속도는 연결이 협상한 속도다. 실제 서버 간 전송 속도에는 설정, 다른 트래픽, 경로 상태가 함께 반영된다. 시험 전에 스토리지망을 확인해 두면, 이후 처리량이 낮을 때 SSD와 네트워크 중 무엇부터 볼지 판단하기 쉬워진다.</p>
+  </div>
+  <dl class="terms">
+    <dt id="term-node">랙 · 노드 · 클러스터</dt>
+    <dd>랙은 서버를 장착하는 장비함이다. 이 설계에서 노드 한 대는 물리 서버 한 대다. 여러 노드가 협력하는 시스템을 클러스터라고 한다. 한 랙에 서버 5대가 있고, 그중 S03~S05가 Ceph 클러스터를 구성한다.</dd>
+    <dt id="term-controller">컨트롤러 · 컴퓨트 · 스토리지</dt>
+    <dd>컨트롤러는 VM 생성과 볼륨 연결을 관리하고, 컴퓨트는 VM을 실행하며, 스토리지는 데이터를 저장한다. S01은 제어와 컴퓨트를 겸한다. S02는 시험용 VM과 부하 발생 도구를 실행하고 S03~S05가 저장을 맡는다.</dd>
+    <dt id="term-dut">SSD · NVMe · DUT</dt>
+    <dd>SSD는 반도체에 데이터를 저장하는 장치다. NVMe는 저장 장치에 명령을 보내는 규약이다. DUT는 이번 시험에서 확인할 장치를 뜻한다. 장치 경로가 바뀔 수 있으므로 일련번호나 WWN을 기록해 운영체제 디스크와 시험 SSD를 구분한다.</dd>
+    <dt id="term-tor">NIC · ToR 스위치</dt>
+    <dd>NIC는 서버의 네트워크 연결 장치다. ToR 스위치는 랙의 서버를 연결해 S02와 저장 노드 사이의 요청을 전달한다. 초기에 링크 속도와 노드 사이의 전송 대역폭을 확인한다.</dd>
+    <dt id="term-networks">관리망 · 스토리지망 · 서비스망</dt>
+    <dd>관리망은 서버 관리와 지표 수집 경로, 스토리지망은 RBD I/O와 Ceph 복제 통신에 쓰는 경로다. 서비스망은 S3 요청과 VM 외부 연결을 배치할 후보 경로다. OpenStack의 Provider 네트워크는 VM 네트워크를 물리망에 연결하는 방법이다.</dd>
+    <dt id="term-vlan">VLAN · MTU</dt>
+    <dd>VLAN은 같은 스위치에서 트래픽을 논리적으로 나누는 방식이다. MTU는 한 인터페이스에서 조각을 나누지 않고 보낼 수 있는 IP 패킷 크기의 한도다. 어느 망을 분리할지와 VLAN·MTU 값은 실제 장비와 연결을 점검한 뒤 정한다.</dd>
+  </dl>
+  <p class="caution"><strong>구성의 범위</strong> 단일 랙·ToR 계획이다. 같은 ToR를 쓰는 망은 스위치 장애의 영향을 함께 받을 수 있다.</p>
+</section>
+
+<section class="term-topic" id="cloud" aria-labelledby="cloud-title">
+  <h2 id="cloud-title">OpenStack과 VM</h2>
+  <p>운영자가 VM 생성 버튼을 누른 순간과, 이미 실행 중인 VM이 시험 볼륨에 쓰는 순간을 나눠 보자. 앞에서는 OpenStack 제어 서비스가 협업하고, 뒤에서는 VM의 가상 디스크 요청이 Ceph에 닿는다.</p>
+<figure class="gl-diagram visual os-diagram" id="openstack-internals">
+  <h3>OpenStack 내부에서 누가 요청을 받고, 일을 보내고, 상태를 남기나</h3>
+  <div class="os-client"><div><b>Horizon 웹 화면 · OpenStack CLI</b><small>관리자가 VM 생성을 요청</small></div><span aria-hidden="true">→</span><div><b>Keystone</b><small>로그인을 확인하고 API 호출용 토큰 발급</small></div></div>
+  <div class="os-wire"><span>Horizon·CLI가 받은 토큰으로 서비스 API 호출</span></div>
+  <div class="os-frame">
+    <div class="os-title"><b>S01 제어 호스트</b><small>OpenStack 서비스를 실행하고 자원 상태를 관리</small></div>
+    <div class="os-apis">
+      <div><b>Nova</b><small>VM 생성과 상태 관리</small></div>
+      <div><b>Neutron</b><small>가상망·포트 관리</small></div>
+      <div><b>Glance</b><small>부팅 이미지 제공</small></div>
+      <div><b>Cinder</b><small>블록 볼륨 관리</small></div>
+    </div>
+    <div class="os-support">
+      <div class="queue"><span>↕ <i>서비스 사이의 작업 전달</i></span><b>RabbitMQ</b><small>VM 생성 등 내부 작업 요청을 중계</small></div>
+      <div class="database"><span>↕ <i>서비스별 상태 읽기·쓰기</i></span><b>MariaDB</b><small>MySQL 계열 DB · VM·볼륨 상태 등 보관</small></div>
+    </div>
+    <div class="os-helper"><b>Nova Scheduler · Conductor · Placement</b><span>배치할 호스트를 결정하고 생성 절차를 조정한다. 호스트의 CPU·메모리 등 자원 정보는 Placement에서 확인한다.</span></div>
+  </div>
+  <div class="os-wire"><span>선택된 호스트로 VM 생성 작업 전달</span></div>
+  <div class="os-worker"><b>S02 컴퓨트 노드</b><span><strong>nova-compute → libvirt → KVM·QEMU</strong><small>실제 시험 VM을 실행</small></span></div>
+  <figcaption>이 설계에서 S01에 두는 제어 서비스의 역할을 나타낸 개념도다. 제어 API와 내부 메시지·DB를 구분해 그렸다. Nova·Cinder의 실제 호출 순서와 서비스별 컨테이너 설정은 배포 구성에 따라 확인한다.</figcaption>
+</figure>
+<div class="reading-notes">
+  <h3>VM 생성 버튼을 누른 뒤에 벌어지는 일</h3>
+  <ol class="interpret">
+    <li><b>인증과 접수</b> 관리자는 Keystone에서 받은 토큰으로 Nova API를 호출한다. Nova는 요청을 받고 생성 상태를 기록한다.</li>
+    <li><b>호스트 선택과 실행</b> Scheduler가 자원과 배치 조건을 살펴 컴퓨트 호스트를 고른다. Nova의 작업 요청은 RabbitMQ를 거쳐 처리되고, 선택된 호스트의 <code>nova-compute</code>가 VM을 띄운다. 생성 과정에서 가상망은 Neutron, 부팅 이미지는 Glance가 맡고, 시험 볼륨은 Cinder가 준비한다.</li>
+    <li><b>시험 쓰기</b> VM이 뜨고 시험 볼륨이 붙은 다음에는 fio의 쓰기가 QEMU와 librbd를 통해 Ceph로 간다. MariaDB에는 VM과 볼륨의 상태가 남고, 시험 데이터는 Ceph가 저장한다.</li>
+  </ol>
+  <p class="caution"><strong>S01이 멈춘 경우</strong> 새 VM을 만들거나 볼륨을 붙이는 작업이 영향을 받는다. 이미 연결된 시험 볼륨의 I/O는 S02와 스토리지망, Ceph가 살아 있으면 계속될 수 있다. 서비스가 어디까지 유지되는지는 장애 시험에서 따로 확인한다.</p>
+</div>
+  <figure class="gl-diagram">
+  <h3>시험 디스크를 준비하고, 그 디스크에 쓴다</h3>
+  <div class="gl-figure-group">
+    <p class="gl-cap">먼저 · 시험 준비</p>
+    <div class="gl-chain">
+      <div class="gl-node"><b>Nova·Neutron</b><span>VM과 네트워크 준비</span></div>
+      <div class="gl-arrow" aria-label="그다음">→</div>
+      <div class="gl-node"><b>Cinder</b><span>시험 볼륨을 생성</span></div>
+      <div class="gl-arrow" aria-label="그다음">→</div>
+      <div class="gl-node storage"><b>S02 VM</b><span>시험 볼륨 연결</span></div>
+    </div>
+  </div>
+  <div class="gl-figure-group">
+    <p class="gl-cap">실행 중 · 읽기와 쓰기</p>
+    <div class="gl-chain">
+      <div class="gl-node"><b>VM의 fio</b><span>시험 볼륨에 쓰기 요청</span></div>
+      <div class="gl-arrow" aria-label="요청을 보냄">→</div>
+      <div class="gl-node"><b>QEMU·librbd</b><span>S02 호스트에서 전달</span></div>
+      <div class="gl-arrow" aria-label="요청을 보냄">→</div>
+      <div class="gl-node storage"><b>Ceph OSD</b><span>시험 SSD에 기록</span></div>
+    </div>
+  </div>
+  <figcaption>OpenStack이 볼륨을 마련하고 연결한다. 시험을 시작하면 VM의 쓰기 요청은 QEMU와 librbd를 통해 Ceph로 간다.</figcaption>
+</figure>
+<figure class="gl-diagram visual" id="vm-two-disks">
+  <h3>VM에 보이는 디스크 두 개는 실제로 다른 곳에 쓰인다</h3>
+  <div class="vm-frame">
+    <div class="vm-title"><span class="device-mark" aria-hidden="true"></span><div><b>S02의 시험 VM</b><small>게스트 운영체제에서 보는 장치</small></div></div>
+    <div class="disk-branches">
+      <div class="boot"><b>부팅 디스크</b><span>운영체제와 프로그램</span></div>
+      <div class="test"><b>시험 볼륨</b><span>fio의 읽기·쓰기 대상</span></div>
+    </div>
+  </div>
+  <div class="disk-branches disk-targets">
+    <div class="boot"><b>S02 로컬 저장소</b><span>부팅 이미지에서 만든 디스크</span></div>
+    <div class="test"><b>Ceph RBD</b><span>QEMU·librbd → 스토리지망 → 시험 SSD</span></div>
+  </div>
+  <figcaption>시험 전 볼륨을 VM에 붙이고 용량·장치 경로를 대조한다. fio가 어느 디스크를 쓰는지에 따라 시험 대상 자체가 달라진다.</figcaption>
+</figure>
+  <dl class="terms">
+    <dt id="term-ubuntu">Ubuntu Server 24.04 LTS</dt>
+    <dd>서버 5대에 설치하는 공통 리눅스 운영체제 기준이다. LTS는 장기 지원 릴리스를 뜻한다. OpenStack과 Ceph의 세부 버전은 함께 쓸 수 있는 조합을 구축 전에 확인한다.</dd>
+    <dt id="term-openstack">OpenStack · IaaS</dt>
+    <dd>OpenStack은 VM, 네트워크, 볼륨을 요청에 따라 할당하고 관리하는 플랫폼이다. 이런 인프라를 필요할 때 요청해 쓰는 방식이 IaaS다. 이번 구성은 고객 환경의 VM 생성, 가상망 구성, 볼륨 연결 절차까지 재현한다.</dd>
+    <dt id="term-keystone">Keystone · 인증 토큰 · Horizon</dt>
+    <dd>Keystone은 사용자와 프로젝트를 관리하고 API에 사용할 인증 토큰을 발급한다. Horizon은 OpenStack 자원을 다루는 웹 화면이다. 화면에서 하는 작업과 CLI에서 하는 작업은 각각 해당 서비스 API로 전달된다.</dd>
+    <dt id="term-rabbitmq">RabbitMQ · 메시지 큐 · RPC</dt>
+    <dd>RabbitMQ는 작업 요청을 처리할 서비스에 전달하는 중계기다. RPC는 다른 서비스에 함수를 실행해 달라고 요청하는 방식이다. 예를 들어 Nova가 선택된 컴퓨트에 VM 생성 작업을 보낼 때 내부 메시지가 쓰인다. RabbitMQ 연결이 끊기면 새 작업이 진행되지 않을 수 있다.</dd>
+    <dt id="term-mariadb">MariaDB · MySQL · 제어 DB</dt>
+    <dd>MariaDB는 MySQL 계열 SQL 데이터베이스다. Kolla-Ansible 구성에서는 MariaDB에 OpenStack 서비스별 DB를 두어 VM 상태와 볼륨 정보 같은 관리 데이터를 남긴다. 예를 들어 Nova에서 ‘VM 생성 중’ 상태를 조회할 때 쓰는 관리 정보와, fio가 실제로 기록하는 데이터는 저장 위치가 다르다.</dd>
+    <dt id="term-conductor">Nova Conductor · Scheduler</dt>
+    <dd>Conductor는 VM 생성처럼 여러 단계가 필요한 작업을 조정하고, 컴퓨트 노드의 DB 접근이 필요하면 중간에서 처리한다. Scheduler는 Placement의 자원 정보와 설정 조건을 바탕으로 VM을 어느 호스트에 배치할지 결정한다.</dd>
+    <dt id="term-access-cache">HAProxy · Memcached</dt>
+    <dd>HAProxy는 활성화된 구성에서 클라이언트가 호출한 API를 서비스로 전달하는 접점을 제공한다. Memcached는 토큰 검증 결과 등 자주 쓰는 값을 메모리에 잠시 보관한다. 이 구성 요소의 활성화 여부와 장애 대비 방식은 Kolla-Ansible 배포 설정에서 확인한다.</dd>
+    <dt id="term-guest">게스트 OS · 호스트 OS · 가상 디스크</dt>
+    <dd>호스트 OS는 물리 서버에서 실행되고 게스트 OS는 그 위의 VM에서 실행된다. VM에서는 둘 다 디스크 장치처럼 보여도 실제 데이터가 놓이는 곳은 설정에 따라 다르다. 이 설계의 시험 VM은 로컬 부팅 디스크와 Ceph 시험 볼륨을 함께 사용한다.</dd>
+    <dt id="term-nova">Nova · Placement</dt>
+    <dd>Nova는 VM을 만들고 실행 상태를 관리한다. Placement는 CPU와 메모리처럼 VM 배치에 쓸 자원과 현재 배정량을 기록한다. 시험용 VM은 S02에서 실행하는 것으로 설계했다.</dd>
+    <dt id="term-neutron">Neutron</dt>
+    <dd>VM의 가상 네트워크와 연결을 관리하는 OpenStack 서비스다. VM에 네트워크를 붙이는 작업을 담당하며, 물리 스위치의 포트와 VLAN은 현장에서 별도로 확인한다.</dd>
+    <dt id="term-cinder">Cinder · 볼륨</dt>
+    <dd>Cinder는 VM에 붙일 블록 볼륨을 생성하고 연결을 관리한다. 볼륨은 VM에서 디스크처럼 보이는 저장 공간이다. 이번 시험에서는 Cinder가 Ceph RBD에 시험 볼륨을 만들고 Nova를 통해 S02의 VM에 연결한다.</dd>
+    <dt id="term-glance">Glance · 부팅 이미지</dt>
+    <dd>Glance는 VM이 사용할 운영체제 이미지를 등록하고 찾아 주는 서비스다. 이미지는 새 VM의 부팅 디스크를 만드는 원본이다. 여기서는 Glance 이미지와 VM 부팅 디스크를 로컬에 두고 시험 볼륨을 Ceph RBD에 둔다.</dd>
+    <dt id="term-kvm">KVM · QEMU · libvirt</dt>
+    <dd>KVM은 리눅스에서 하드웨어 가상화를 사용하게 하는 기능이다. QEMU는 VM과 가상 디스크 등을 실행한다. libvirt는 VM을 구성하고 제어하는 관리 인터페이스다. VM에서 보낸 시험 I/O는 S02의 QEMU와 librbd를 거쳐 Ceph로 간다.</dd>
+    <dt id="term-deployment">Kolla-Ansible · cephadm</dt>
+    <dd>Kolla-Ansible은 OpenStack 서비스를 배포하는 도구다. cephadm은 Ceph 서비스를 배포하고 클러스터를 관리하는 도구다. 이번 설계는 두 도구로 구축한 OpenStack과 Ceph를 연동한다.</dd>
+  </dl>
+  <p class="caution"><strong>시험 대상을 확인한다</strong> VM에서 부팅 디스크를 읽거나 쓰면 로컬 저장소를 측정한다. Ceph를 비교할 때는 VM에 붙인 시험 볼륨의 장치 경로를 확인한다.</p>
+</section>
+
+<section class="term-topic" id="ceph" aria-labelledby="ceph-title">
+  <h2 id="ceph-title">Ceph · 블록과 객체</h2>
+  <p>Ceph는 여러 저장 서버를 하나의 저장소처럼 사용하게 해 준다. VM은 디스크처럼 보이는 RBD 볼륨에 쓰고, S3 클라이언트는 RGW에 이름을 지정해 객체를 올린다. 아래 그림은 같은 저장소에 요청하는 두 방식과, 저장 서버에 사본이 놓이는 방식을 보여 준다.</p>
+<figure class="gl-diagram visual" id="block-object-example">
+  <h3>블록은 디스크의 위치로, 객체는 이름으로 접근한다</h3>
+  <div class="request-examples">
+    <div class="block-example">
+      <h4>RBD 블록 · 디스크 안의 위치</h4>
+      <p>예를 들어 fio가 볼륨의 한 위치에 4 KiB를 쓴다.</p>
+      <div class="block-cells" aria-label="블록 다섯 칸 중 세 번째 위치에 쓰는 예"><span>01</span><span>02</span><strong>03</strong><span>04</span><span>05</span></div>
+      <small>VM 안의 파일시스템이 파일 이름과 디스크 위치를 연결한다.</small>
+    </div>
+    <div class="object-example">
+      <h4>S3 객체 · 버킷 안의 이름</h4>
+      <p>클라이언트가 객체 전체를 버킷과 키로 지정한다.</p>
+      <div class="object-file"><span>버킷 <b>ssd-test</b></span><span>키 <b>sample.bin</b></span></div>
+      <small><b>PUT</b>으로 저장하고 <b>GET</b>으로 내려받는다.</small>
+    </div>
+  </div>
+  <figcaption>같은 Ceph 클러스터에서 제공해도 요청 단위와 사용법은 다르다. S3 동작 검증에서는 내려받은 객체의 내용이 원본과 같은지도 확인한다.</figcaption>
+</figure>
+  <figure class="gl-diagram">
+  <h3>입구가 두 개, 분산 저장소는 하나</h3>
+  <div class="gl-chain duo">
+    <div class="gl-node"><b>RBD</b><span>VM에는 디스크처럼 보이는 블록 저장소</span></div>
+    <div class="gl-arrow" aria-hidden="true"></div>
+    <div class="gl-node object"><b>RGW</b><span>S3 클라이언트의 객체 요청을 받는 API</span></div>
+  </div>
+  <svg class="join-inputs" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M24 0v15m52-15v15" fill="none" stroke="#42698a" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
+    <path d="M23.2 14.8h1.6L24 22zM75.2 14.8h1.6L76 22z" fill="#42698a"/>
+  </svg>
+  <div class="gl-node storage"><b>Ceph의 분산 저장소 RADOS</b><span>OSD가 데이터를 저장하고, 풀에 정한 정책대로 복제한다</span></div>
+  <div class="diagram-join" aria-hidden="true">↓</div>
+  <div class="copies" aria-label="정상 상태에서 서로 다른 저장 서버에 사본 하나씩">
+    <div class="gl-node storage"><b>S03</b><span>사본 1개</span></div>
+    <div class="gl-node storage"><b>S04</b><span>사본 1개</span></div>
+    <div class="gl-node storage"><b>S05</b><span>사본 1개</span></div>
+  </div>
+  <figcaption>이 설계의 정상 상태에서는 데이터 조각 하나당 사본 3개를 서로 다른 저장 서버에 하나씩 둔다.</figcaption>
+</figure>
+<figure class="gl-diagram visual" id="replica-example">
+  <h3>저장 서버 한 대가 빠지면 사본은 어떻게 될까?</h3>
+  <div class="replica-chart">
+    <div><b>정상 상태</b><div class="replica-set"><span>S03 <strong>사본</strong></span><span>S04 <strong>사본</strong></span><span>S05 <strong>사본</strong></span></div></div>
+    <div><b>S05 연결 끊김</b><div class="replica-set"><span>S03 <strong>남음</strong></span><span>S04 <strong>남음</strong></span><span class="offline">S05 <strong>접근 불가</strong></span></div></div>
+  </div>
+  <figcaption>호스트별 세 사본이 모두 있던 데이터 조각 한 개의 예다. 사용할 수 있는 사본이 둘로 줄어든다. I/O를 계속할 수 있는지는 풀의 최소 사본 수와 클러스터 상태로 확인한다.</figcaption>
+</figure>
+  <div class="reading-notes">
+    <h3>시험을 한 경로씩 돌리는 이유</h3>
+    <p>RBD와 RGW가 동시에 바쁘면 같은 저장 서버의 SSD와 자원을 나눠 쓴다. 기본 측정에서는 한 경로씩 돌려 비교값을 확보한다. 동시에 사용할 때의 영향이 궁금하면 별도의 조건으로 다시 시험한다.</p>
+  </div>
+  <dl class="terms">
+    <dt id="term-ceph">Ceph · RADOS · 풀</dt>
+    <dd>Ceph는 여러 서버의 디스크를 묶는 분산 저장소다. RADOS는 Ceph가 객체를 분산해 저장하는 기반이다. 풀은 이 위에서 데이터를 묶고 복제 같은 정책을 적용하는 단위다.</dd>
+    <dt id="term-osd">OSD · BlueStore</dt>
+    <dd>OSD는 디스크에서 데이터를 읽고 쓰며 다른 OSD에 사본을 만드는 Ceph 서비스다. BlueStore는 OSD가 장치에 데이터를 기록하는 저장 엔진이다. 이 설계는 S03~S05의 시험 SSD를 OSD에 편입한다.</dd>
+    <dt id="term-mon">MON · MGR</dt>
+    <dd>MON은 클러스터 상태 지도와 합의를 관리한다. MGR은 클러스터 운영 정보와 지표를 제공한다. 시험 SSD의 데이터 읽기·쓰기는 OSD가 담당한다.</dd>
+    <dt id="term-rbd">RBD · librbd</dt>
+    <dd>RBD는 Ceph에 있는 저장 공간을 디스크처럼 제공한다. librbd는 프로그램이 RBD 이미지에 읽기·쓰기 요청을 보내는 라이브러리다. VM은 QEMU와 librbd를 통해 접근하고, <code>rbd bench</code>는 S02 호스트에서 RBD 이미지에 직접 요청한다.</dd>
+    <dt id="term-rgw">RGW · S3 호환 API</dt>
+    <dd>RGW는 S3 방식의 객체 요청을 받아 Ceph 저장소에 전달하는 서비스다. 이번 구성에서는 S02 클라이언트가 S03의 RGW로 요청을 보낸다.</dd>
+    <dt id="term-s3">버킷 · 키 · 객체 · PUT · GET</dt>
+    <dd>버킷은 객체를 모아 두는 공간이고, 키는 그 안에서 객체를 찾는 이름이다. <code>PUT</code>으로 저장하고 같은 버킷과 키에 <code>GET</code>을 보내 내려받는다. 원본과 내려받은 데이터를 비교해 내용이 같은지 확인한다.</dd>
+    <dt id="term-checksum">체크섬 · 객체 무결성</dt>
+    <dd>체크섬은 데이터의 내용으로 계산한 값이다. 예를 들어 SHA-256을 원본과 내려받은 파일에 각각 계산해 값이 일치하는지 확인할 수 있다. 요청이 성공했다는 응답에 더해 올린 내용이 돌아왔다는 근거를 남길 수 있다.</dd>
+    <dt id="term-replica">복제 · <code>size</code> · <code>min_size</code></dt>
+    <dd><code>size=3</code>은 기록할 목표 사본 개수가 총 3개라는 뜻이다. <code>min_size</code>는 풀이 I/O를 허용하는 데 필요한 최소 사본 수다. 실제 값은 풀마다 확인하며, I/O가 계속 가능한지는 클러스터 상태에도 달려 있다.</dd>
+    <dt id="term-failure-domain">장애 도메인 · 백업</dt>
+    <dd>장애 도메인은 함께 멈출 수 있는 범위를 뜻한다. 호스트 단위 분산은 사본을 서로 다른 서버에 두는 설계다. Ceph의 CRUSH는 그 배치 규칙으로 저장 위치를 계산한다. 복제는 장비 장애에 대비하고, 백업은 삭제나 손상 전의 데이터를 되찾을 수 있도록 별도 시점의 데이터를 보관한다.</dd>
+  </dl>
+  <p class="caution"><strong>복제가 제공하는 범위</strong> 저장 호스트 한 대가 빠지면 복구하거나 교체하기 전까지 세 호스트에 사본을 다시 나눠 둘 수 없다. S01 장애 시 VM 생성과 볼륨 연결 같은 관리 작업에도 영향이 생길 수 있다.</p>
+</section>
+
+<section class="term-topic" id="tests" aria-labelledby="tests-title">
+  <h2 id="tests-title">시험 도구와 측정값</h2>
+  <p>물리 SSD를 바로 시험한 뒤, 실제 서비스에 가까운 경로에서 다시 측정한다. 같은 크기의 I/O와 비슷한 동시성을 줬을 때 어느 경로에서 결과가 달라지는지 본다. S3에서는 한 건이 객체 요청이므로 별도의 시험 조건을 둔다.</p>
+  <figure class="gl-diagram visual" id="test-path-layers">
+  <h3>네 시험에서 어느 구간을 거치는가</h3>
+  <div class="layer-rows">
+    <div><header><b>Bare Metal</b><small>장치 기준값</small></header><ol><li>물리 서버 fio</li><li class="data">시험 SSD</li></ol></div>
+    <div><header><b>Host RBD</b><small>저장망·Ceph 포함</small></header><ol><li>호스트 rbd bench</li><li>Ceph RBD</li><li class="data">시험 SSD</li></ol></div>
+    <div><header><b>VM Block</b><small>가상 디스크 경로 포함</small></header><ol><li>VM fio</li><li>QEMU·librbd</li><li>Ceph RBD</li><li class="data">시험 SSD</li></ol></div>
+    <div><header><b>S3 Object</b><small>객체 요청과 응답</small></header><ol><li>호스트 Warp</li><li class="service">RGW</li><li>Ceph 객체 I/O</li><li class="data">시험 SSD</li></ol></div>
+  </div>
+  <figcaption>위 세 줄은 블록 계열이다. 블록 조건이 비슷할 때 경로가 달라지며 수치가 어떻게 변하는지 본다. S3는 객체 크기, PUT·GET, 동시 요청 수를 따로 기록한다.</figcaption>
+</figure>
+<figure class="gl-diagram">
+  <h3>초당 건수와 초당 데이터량</h3>
+  <div class="metric-note">4 KiB × 초당 1,000건 = 약 3.9 MiB/s</div>
+  <p>한 건당 크기가 일정한 블록 I/O 예다. 같은 IOPS라도 한 건의 크기가 크면 처리량이 늘어난다. 지연시간은 같은 시험에서 요청 한 건이 얼마나 걸렸는지 따로 확인한다.</p>
+  <figcaption>단위를 보여 주기 위한 계산 예시다. 이 설계의 성능은 미측정 상태다.</figcaption>
+</figure>
+<figure class="gl-diagram visual" id="p99-example">
+  <h3>평균이 같아도 느린 요청의 차이는 크다</h3>
+  <div class="percentile-rows">
+    <div>
+      <div><b>시험 A</b><small>100건이 모두 2.49 ms</small></div>
+      <svg viewBox="0 0 200 50" class="sample-dots" aria-hidden="true">
+        <defs><pattern id="latency-dot-pattern" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="3" fill="#526fa1"/></pattern></defs>
+        <rect width="200" height="50" fill="url(#latency-dot-pattern)"/>
+      </svg>
+      <div class="percentile-stat"><span>평균 <b>2.49 ms</b></span><span>P99 <b>2.49 ms</b></span></div>
+    </div>
+    <div>
+      <div><b>시험 B</b><small>98건은 2 ms, 2건은 26.5 ms</small></div>
+      <svg viewBox="0 0 200 50" class="sample-dots" aria-hidden="true">
+        <rect width="200" height="40" fill="url(#latency-dot-pattern)"/><rect y="40" width="180" height="10" fill="url(#latency-dot-pattern)"/>
+        <circle cx="185" cy="45" r="3.5" fill="#a14e20"/><circle cx="195" cy="45" r="3.5" fill="#a14e20"/>
+      </svg>
+      <div class="percentile-stat"><span>평균 <b>2.49 ms</b></span><span class="slow">P99 <b>26.5 ms</b></span></div>
+    </div>
+  </div>
+  <figcaption>점 하나는 요청 한 건이다. 응답 시간을 빠른 것부터 정렬하면 B의 99번째 요청은 26.5 ms다. 평균만 보면 놓치는 느린 요청을 P99에서 확인할 수 있다. 설명용 계산이다.</figcaption>
+</figure>
+  <div class="reading-notes">
+    <h3>수치를 옆에 놓기 전에 맞춰야 할 것</h3>
+    <p>예를 들어 4 KiB 랜덤 쓰기의 결과를 큰 블록의 순차 쓰기와 나란히 두면 경로 차이와 부하 조건이 섞인다. 블록 시험은 읽기·쓰기 종류, 요청 크기, 동시성, 실행 시간을 함께 기록한다. 'VM과 Host RBD가 왜 달랐는가'를 해석할 때는 캐시, I/O 엔진과 복제 조건도 살핀다.</p>
+  </div>
+  <dl class="terms">
+    <dt id="term-baseline">Bare Metal · 기준값 · I/O</dt>
+    <dd>Bare Metal 시험은 물리 서버에서 시험 SSD에 직접 읽기·쓰기 요청을 보낸다. 이런 요청을 I/O라고 한다. Ceph에 편입하기 전에 같은 장치의 기준값을 남겨 이후 시험을 해석할 때 참고한다.</dd>
+    <dt id="term-benchmark">fio · rbd bench · Warp</dt>
+    <dd><code>fio</code>는 물리 SSD와 VM에 붙인 볼륨의 읽기·쓰기를 시험한다. <code>rbd bench</code>는 S02 호스트에서 시험용 RBD 이미지를 사용한다. Warp는 S3의 객체 올리기·내려받기 같은 API 동작에 부하를 준다.</dd>
+    <dt id="term-iops">IOPS · 객체 ops/s</dt>
+    <dd>IOPS는 1초에 완료한 블록 I/O 건수다. 객체 ops/s는 1초에 완료한 S3 요청 수다. 한 건이 4 KiB인 블록 I/O와 1 MiB인 객체 요청은 초당 건수가 같아도 옮기는 데이터 양이 다르다.</dd>
+    <dt id="term-throughput">처리량 · MiB/s · MB/s</dt>
+    <dd>처리량은 1초에 옮긴 데이터의 양이다. MiB는 1,048,576바이트, MB는 1,000,000바이트다. 도구가 출력한 단위를 기록하고, 표에서 비교할 때 단위를 맞춘다.</dd>
+    <dt id="term-workload">워크로드 · 순차 I/O · 랜덤 I/O</dt>
+    <dd>워크로드는 시험 대상에 어떤 요청을 얼마나 주는지 정한 조건이다. 순차 I/O는 붙어 있는 위치를 이어서 접근하고 랜덤 I/O는 떨어진 위치를 골라 접근한다. 같은 SSD라도 작은 랜덤 쓰기와 큰 순차 읽기는 결과가 달라질 수 있다.</dd>
+    <dt id="term-latency">지연시간 · 평균 · P99</dt>
+    <dd>지연시간은 요청 하나가 끝날 때까지 걸린 시간이다. 예를 들어 P99가 8 ms라면 요청의 약 99%가 8 ms 이내에 끝났다는 뜻이다. 평균이 비슷해도 P99가 높으면 일부 요청이 훨씬 오래 걸렸다.</dd>
+    <dt id="term-queue">큐 깊이 · 작업 수 · 동시성</dt>
+    <dd>큐 깊이는 한 번에 내놓고 완료를 기다리는 I/O 수다. fio의 작업 수는 부하를 만드는 작업을 몇 개 실행하는지 뜻한다. S3의 동시성은 여러 요청을 동시에 처리하도록 부하를 주는 조건이다. 블록·객체 크기와 함께 기록한다.</dd>
+  </dl>
+  <p class="caution"><strong>비교할 때</strong> 물리 SSD 직접 쓰기는 Ceph 편입 전에 시험 장치임을 대조한 뒤 실행한다. 결과를 비교할 때는 요청 크기, 동시성, 실행 시간, 복구·백그라운드 작업 여부를 함께 본다. 도구가 제공하지 않는 값은 <code>N/A</code>, 아직 결과를 확보하지 않은 시험은 <strong>미측정</strong>으로 적는다.</p>
+</section>
+
+<section class="term-topic" id="observe" aria-labelledby="observe-title">
+  <h2 id="observe-title">관측과 장치 상태</h2>
+  <p>fio 같은 시험 도구는 초당 요청 수와 지연시간을 남긴다. Prometheus는 시험 전후에도 인프라 지표를 수집하고, Grafana로 그 기록을 찾아본다. 두 기록의 시간을 맞추면 성능이 변한 순간에 서버에서 무슨 일이 있었는지 확인할 수 있다.</p>
+  <figure class="gl-diagram">
+  <h3>Prometheus는 수집하고, Grafana는 조회한다</h3>
+  <div class="obs-pair">
+    <div class="gl-node"><b>Prometheus</b><span>주기 수집</span></div>
+    <div class="obs-messages"><span>지표 요청 →</span><span>← 샘플 응답</span></div>
+    <div class="gl-node storage"><b>호스트·Ceph</b><span>지표 제공 지점</span></div>
+  </div>
+  <div class="obs-pair">
+    <div class="gl-node"><b>Grafana</b><span>시험 시각 조회</span></div>
+    <div class="obs-messages"><span>범위 조회 →</span><span>← 시계열 응답</span></div>
+    <div class="gl-node neutral"><b>Prometheus</b><span>저장한 지표 반환</span></div>
+  </div>
+  <figcaption>시험 도구의 결과 파일은 별도로 보관한다. 파일에 적은 시험 시각을 기준으로 Grafana에서 같은 시간대의 인프라 지표를 조회한다.</figcaption>
+</figure>
+<figure class="gl-diagram visual" id="metrics-timeline">
+  <h3>지연이 튄 시간을 기준으로 두 기록을 포개 본다</h3>
+  <div class="metric-chart" aria-label="가상의 예시. 14시 28분 무렵 fio 지연시간이 늘어난 구간과 Ceph의 복구 작업 구간이 겹친다.">
+    <div class="chart-ticks"><small>14:20</small><small>14:28</small><small>14:35</small></div>
+    <div class="timeline-row">
+      <div><b>VM 쓰기 지연</b><small>fio 시간 로그</small></div>
+      <div class="track">
+        <svg viewBox="0 0 300 56" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 4H300M0 27H300M0 50H300" stroke="#d1dfef" vector-effect="non-scaling-stroke" fill="none"/>
+          <path d="M0 45L26 44L53 45L77 39L102 46L126 45L145 37L160 13L169 22L178 6L191 14L213 42L237 40L258 44L278 42L300 45" stroke="#346198" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none"/>
+        </svg>
+      </div>
+    </div>
+    <div class="timeline-row">
+      <div><b>Ceph 복구</b><small>Grafana 조회</small></div>
+      <div class="track recovery-track"><span>복구 활동</span></div>
+    </div>
+  </div>
+  <ol class="interpret">
+    <li><b>시험 결과에서</b> fio 시간 로그의 지연이 늘어난 시각을 찾는다.</li>
+    <li><b>대시보드에서</b> 같은 시간으로 맞추고 Ceph 복구, CPU, 네트워크가 변했는지 본다.</li>
+    <li><b>재시험에서</b> 복구가 끝난 뒤 같은 부하를 주고 지연이 다시 나타나는지 비교한다.</li>
+  </ol>
+  <figcaption>동작을 설명하는 가상의 기록이다. 이 예처럼 두 변화가 겹치면 복구 부하를 원인 후보로 좁힐 수 있다. 시각이 같은 것만으로 원인이 확정되지는 않는다.</figcaption>
+</figure>
+  <dl class="terms">
+    <dt id="term-exporter">Exporter · 지표 제공 지점</dt>
+    <dd>Exporter는 시스템 상태를 읽어 수집기가 가져갈 수 있도록 내놓는 구성 요소다. 지표 제공 지점은 그 값을 가져오는 주소다. 예를 들면 서버의 CPU·네트워크 상태나 Ceph의 클러스터 상태를 노출한다.</dd>
+    <dt id="term-prometheus">Prometheus · 스크레이프</dt>
+    <dd>Prometheus는 설정된 지표 제공 지점에 주기적으로 요청해 시간별 값을 저장한다. 이렇게 값을 가져오는 동작을 스크레이프라고 한다. I/O 시험이 멈춰 있어도 설정된 주기에 따라 계속 수집한다.</dd>
+    <dt id="term-grafana">Grafana · 대시보드</dt>
+    <dd>Grafana는 Prometheus 같은 데이터 소스에 조회를 보내 표와 그래프를 보여 준다. 대시보드는 이런 화면들을 모아 둔 것이다. 시험 시작·종료 시각으로 조회 범위를 맞추면 시험 도구에 남은 변화를 인프라 상태와 함께 볼 수 있다.</dd>
+    <dt id="term-time-series">시계열 · 시험 시간 정렬</dt>
+    <dd>시계열은 같은 지표를 시간 순서대로 남긴 기록이다. 여러 서버의 기록을 비교하려면 서버 시계를 맞추고, 시험 결과 파일 옆에 시작·종료 시각과 시간대를 적는다. 최고 지연이 나온 시각까지 보려면 fio 같은 시험 도구에서 시각별 로그도 남긴다.</dd>
+    <dt id="term-smart">SMART · nvme-cli · smartmontools</dt>
+    <dd>SMART는 장치가 보고하는 건강·상태 정보다. nvme-cli나 smartmontools로 지원되는 SSD의 온도, 누적 쓰기량, 미디어 오류 등을 확인한다. 대시보드에 표시하려면 수집기가 그 상태값을 읽어 내놓도록 구성해야 한다.</dd>
+  </dl>
+  <p class="caution"><strong>원인을 해석할 때</strong> fio·rbd bench·Warp 원본은 별도로 보관한다. 서버 시계를 맞추고 시험 시각을 함께 기록한다. 처리량 저하와 CPU·네트워크·Ceph 상태 변화가 겹쳤다면 원인을 좁히는 단서로 활용하고, 시험 조건을 통제해 다시 확인한다.</p>
+</section>
+    </div>
+    <p class="gl-no-results" hidden data-empty>찾은 용어가 없습니다. 예를 들어 ‘볼륨’, ‘RBD’, ‘지표’로 찾아보세요.</p>
+
+
+    <footer class="gl-footer">
+      <h2>공식 자료</h2>
+      <nav aria-label="공식 문서">
+        <a href="https://www.openstack.org/software/project-navigator/openstack-components">OpenStack 구성 요소</a>
+        <a href="https://docs.openstack.org/kolla-ansible/latest/reference/storage/external-ceph-guide.html">OpenStack과 Ceph 연동</a>
+        <a href="https://docs.openstack.org/nova/2026.1/admin/architecture.html">Nova 내부 구조</a>
+        <a href="https://docs.openstack.org/cinder/latest/contributor/architecture.html">Cinder 내부 구조</a>
+        <a href="https://github.com/openstack/kolla-ansible#infrastructure-components">Kolla-Ansible 기반 구성 요소</a>
+        <a href="https://docs.ceph.com/en/tentacle/architecture/">Ceph 아키텍처</a>
+        <a href="https://docs.ceph.com/en/tentacle/rados/operations/pools/">Ceph 풀과 복제</a>
+        <a href="https://fio.readthedocs.io/en/latest/fio_doc.html">fio 설명서</a>
+        <a href="https://prometheus.io/docs/introduction/overview/">Prometheus</a>
+        <a href="https://grafana.com/docs/grafana/latest/datasources/prometheus/">Grafana 데이터 소스</a>
+      </nav>
+      <p><a href="../">설계 본문으로 돌아가기</a> <a href="#content">맨 위로</a></p>
+    </footer>
+  </main>
+  <script>
+(() => {
+  const form = document.querySelector('[data-search]');
+  const query = document.querySelector('#term-query');
+  const status = document.querySelector('[data-search-results]');
+  const clear = document.querySelector('[data-clear]');
+  const empty = document.querySelector('[data-empty]');
+  const normalize = value => value.normalize('NFKC').toLocaleLowerCase('ko-KR').replace(/[\s·._/-]+/g, '');
+  const chapters = [...document.querySelectorAll('#gl-terms .term-topic')].map(section => ({
+    section,
+    entries: [...section.querySelectorAll('.terms dt')].flatMap(term => {
+      const definition = term.nextElementSibling;
+      if (definition?.tagName !== 'DD') return [];
+      return [{ term, definition, text: normalize(term.textContent + ' ' + definition.textContent) }];
+    })
+  }));
+
+  function search() {
+    const keyword = normalize(query.value.trim());
+    let count = 0;
+    for (const { section, entries } of chapters) {
+      let found = 0;
+      for (const { term, definition, text } of entries) {
+        const match = !keyword || text.includes(keyword);
+        term.hidden = definition.hidden = !match;
+        if (match) found += 1;
+      }
+      section.hidden = found === 0;
+      count += found;
+    }
+    clear.hidden = !query.value;
+    empty.hidden = count !== 0;
+    status.textContent = keyword ? `검색 결과 ${count}개` : `전체 용어 ${count}개`;
+  }
+
+  query.addEventListener('input', search);
+  function reset() {
+    query.value = '';
+    search();
+  }
+
+  clear.addEventListener('click', () => {
+    reset();
+    query.focus();
+  });
+  for (const anchor of document.querySelectorAll('.gl-nav a, .gl-cover-links a[href^="#"]')) {
+    anchor.addEventListener('click', () => {
+      const section = document.getElementById(anchor.hash.slice(1));
+      if (section?.closest('[hidden]')) reset();
+    });
+  }
+  form.hidden = false;
+  search();
+})();
+</script>
+</body>
+</html>

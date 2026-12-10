@@ -52,8 +52,6 @@ a:hover { text-decoration-color: currentColor; }
 .brief-bar { display: grid; grid-template-columns: minmax(0,8fr) minmax(0,2fr); gap: 4px; border-top: 1px solid #dce3ee; padding-top: 10px; }
 .brief-bar span { background: #3762a8; color: #fff; padding: 4px 2px; border-radius: 4px; font-size: 12px; font-weight: 690; text-align: center; white-space: nowrap; }
 .brief-bar span:last-child { background: #5f708b; }
-.contents { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; padding: 7px 0 11px; font-size: 13px; font-weight: 680; }
-.contents a { display: inline-flex; align-items: center; min-height: 44px; }
 .document-section { padding-block: 28px 30px; border-top: 1px solid var(--line); }
 .section-title { display: flex; align-items: baseline; gap: 11px; margin-bottom: 12px; }
 .section-title > span { color: var(--blue); font: 700 13px var(--mono); }
@@ -69,11 +67,6 @@ a:hover { text-decoration-color: currentColor; }
 .reason-list h3 small { display: inline-block; margin-left: 8px; color: var(--blue); font-size: 12px; font-weight: 660; letter-spacing: 0; }
 .reason-list p { max-width: 81ch; margin-top: 4px; color: var(--dim); font-size: 15px; word-break: keep-all; }
 .quiet { max-width: 81ch; color: var(--dim); font-size: 14px; margin-top: 13px; word-break: keep-all; }
-.paths { padding: 13px 14px 10px; margin-bottom: 14px; border: 1px solid #d8e2e9; border-radius: 8px; background: #fbfcfe; }
-.paths svg { margin: 0 auto; width: 100%; max-width: 760px; }
-.paths svg text { fill: #20334f; }
-.paths .mobile-paths { display: none; }
-.paths figcaption { color: var(--muted); font-size: 13px; margin-top: 4px; }
 .data-table { border-block: 1px solid #d8e0eb; }
 .data-table table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; line-height: 1.57; }
 .data-table th, .data-table td { padding: 10px 12px; vertical-align: top; border-bottom: 1px solid #e3e8ef; }
@@ -140,21 +133,11 @@ a:hover { text-decoration-color: currentColor; }
   .brief-facts small { display: block; font-size: 10px; }
   .brief-bar { padding-top: 8px; }
   .brief-bar span { font-size: 11px; }
-  .contents { padding-block: 5px; gap: 0 11px; font-size: 12px; }
-  .contents a { min-height: 39px; }
   .document-section { padding-block: 26px 27px; }
   .section-title { margin-bottom: 9px; }
   .lede { font-size: 14px; margin-bottom: 11px; }
   .reason-list h3 small { display: block; margin: 2px 0 0; }
   .reason-list p { font-size: 14px; }
-  .paths { padding: 8px; }
-  .paths svg { display: none; }
-  .paths .mobile-paths { display: grid; list-style: none; padding: 0; margin: 0; gap: 5px; }
-  .mobile-paths li { border-left: 3px solid var(--path-bg,#668097); background: var(--path-tint,#eef2f5); padding: 6px 7px; color: #334a64; font-size: 12px; line-height: 1.5; }
-  .mobile-paths strong { display: block; color: var(--ink); font-size: 13px; }
-  .mobile-paths .cobalt { --path-bg: #4778bc; --path-tint: #edf3fb; }
-  .mobile-paths .amber { --path-bg: #b47932; --path-tint: #fcf4e9; }
-  .paths figcaption { font-size: 12px; }
   .scenario-table table, .scenario-table tbody { display: block; }
   .scenario-table thead { position: absolute; overflow: hidden; clip-path: inset(50%); width: 1px; height: 1px; }
   .scenario-table tbody tr { display: grid; padding: 8px 2px; gap: 3px; }
@@ -187,9 +170,8 @@ a:hover { text-decoration-color: currentColor; }
 @media print {
   body { background: #fff; }
   .paper { border: 0; width: 100%; margin: 0; padding: 0; }
-  .contents, .up { display: none; }
   .document-section { padding-block: 20px; }
-  .project-brief, .paths, .roadmap { break-inside: avoid; print-color-adjust: exact; }
+  .project-brief, .roadmap { break-inside: avoid; print-color-adjust: exact; }
 }
 
 .mc-architecture {
@@ -444,6 +426,21 @@ a:hover { text-decoration-color: currentColor; }
   .request-map, .observation-figure { break-inside: avoid; print-color-adjust: exact; }
 }
 
+
+.contents { margin:14px 0 5px; padding:7px 0 5px; border-block:1px solid #dce5ef; }
+.contents ol { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 13px; list-style:none; padding:0; margin:0; }
+.contents li { min-width:0; }
+.contents a { display:flex; align-items:center; min-height:36px; gap:6px; font-size:13px; line-height:1.3; font-weight:700; word-break:keep-all; }
+.contents a span { color:#446895; font:700 11px var(--mono); }
+.contents .contents-sub { min-height:28px; padding-left:22px; color:var(--muted); font-size:12px; font-weight:630; }
+.reading-companion { display:flex; flex-wrap:wrap; gap:0 18px; padding:5px 0 12px; color:var(--blue); }
+.reading-companion a { display:inline-flex; align-items:center; min-height:40px; font-size:14px; font-weight:720; }
+@media (max-width:660px) {
+  .contents ol { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 7px; }
+  .contents a { font-size:12px; min-height:35px; }
+  .contents .contents-sub { font-size:11px; }
+}
+@media print { .contents, .reading-companion, .up { display:none; } }
 </style>
 </head>
 <body>
@@ -465,16 +462,13 @@ a:hover { text-decoration-color: currentColor; }
       </div>
     </div>
     <nav class="contents" aria-label="본문 목차">
-      <a href="#architecture">시스템 구성과 데이터 경로</a>
-      <a href="#decisions">기술을 선택한 이유</a>
-      <a href="#tests">SSD 시험과 결과 해석</a>
-      <a href="#schedule">업무 분담과 10주 일정</a>
-      <a href="#deliverables">제약과 완료 기준</a>
+      <ol><li><a href="#architecture"><span aria-hidden="true">01</span>시스템 구성과 I/O 경로</a><a class="contents-sub" href="#flow">VM·S3 요청 흐름</a></li><li><a href="#decisions"><span aria-hidden="true">02</span>기술을 선택한 이유</a></li><li><a href="#tests"><span aria-hidden="true">03</span>SSD 시험과 지표 해석</a><a class="contents-sub" href="#observation">시험 시각의 지표 읽기</a></li><li><a href="#schedule"><span aria-hidden="true">04</span>업무 분담과 10주 일정</a></li><li><a href="#deliverables"><span aria-hidden="true">05</span>제약과 완료 기준</a></li></ol>
     </nav>
+    <aside class="reading-companion" aria-label="함께 읽을 문서"><a href="glossary/">기술 용어집 →</a><a href="presentation/">발표 대본과 예상 질문 →</a></aside>
   </header>
 
   <section class="document-section" id="architecture" aria-labelledby="architecture-title">
-    <header class="section-title"><span>01</span><h2 id="architecture-title">시스템 구성과 데이터 경로</h2></header>
+    <header class="section-title"><span>01</span><h2 id="architecture-title">시스템 구성과 I/O 경로</h2></header>
     <p class="lede">S01은 클라우드를 제어하고, S02는 성능 시험을 실행한다. S03~S05가 Ceph 클러스터를 구성하며, VM용 RBD 블록 볼륨과 S3 호환 RGW를 같은 저장소에서 제공한다.</p>
 <figure class="mc-architecture" aria-labelledby="mca-figure-title">
   <div class="mca-board">
@@ -578,7 +572,7 @@ a:hover { text-decoration-color: currentColor; }
       <p><strong>확정할 항목</strong> 초기에 NIC·스위치 링크 속도와 노드 간 전송 대역폭을 확인한다. VLAN·MTU, VM Provider 네트워크와 RGW 접속망의 연결, Ceph 클라이언트·복제 트래픽의 망 분리를 구축 때 정한다.</p>
     </div>
     <section id="flow" class="subchapter" aria-labelledby="flow-title">
-      <h3 id="flow-title">VM 볼륨과 S3 객체의 요청 경로</h3>
+      <h3 id="flow-title">VM·S3 요청 흐름</h3>
       <p class="lede">S02의 VM에서 시작한 블록 I/O는 QEMU·librbd를, S3 요청은 S03의 RGW를 거친다. 두 경로는 같은 Ceph 클러스터의 시험 SSD에 닿는다.</p>
       <figure class="request-map">
         <div class="request-lanes">
@@ -601,7 +595,7 @@ a:hover { text-decoration-color: currentColor; }
           <strong>Ceph OSD → 시험 SSD</strong>
           <span>S03~S05 · 공용 Ceph 클러스터</span>
         </div>
-        <figcaption class="request-caption">정상 쓰기에서는 주 OSD와 다른 두 저장 호스트에 사본을 하나씩 기록한다. 완료 응답은 요청 경로를 따라 VM이나 S3 클라이언트로 돌아온다.</figcaption>
+        <figcaption class="request-caption">3복제 풀의 정상 쓰기라면 주 OSD와 다른 두 저장 호스트에 사본을 하나씩 기록한다. 완료 응답은 요청 경로를 따라 VM이나 S3 클라이언트로 돌아온다.</figcaption>
       </figure>
       <p class="quiet"><strong>VM 시험 준비</strong> S01의 Cinder로 시험용 RBD 볼륨을 만든 뒤 Nova를 통해 S02의 VM에 연결한다.</p>
     </section>
@@ -631,25 +625,8 @@ a:hover { text-decoration-color: currentColor; }
   </section>
 
   <section class="document-section" id="tests" aria-labelledby="tests-title">
-    <header class="section-title"><span>03</span><h2 id="tests-title">SSD 시험과 결과 해석</h2></header>
-    <p class="lede">Bare Metal로 장치의 기준값을 얻고, RBD와 VM Block에서 저장망·Ceph와 게스트 계층을 차례로 포함한다. S3는 객체 크기와 요청 동시성을 기준으로 별도로 본다.</p>
-    <figure class="paths">
-      <svg viewBox="0 0 760 343" role="img" aria-labelledby="pv-path-title pv-path-desc">
-        <title id="pv-path-title">시험 SSD에 접근하는 네 가지 경로</title>
-        <desc id="pv-path-desc">Bare Metal fio는 SSD에 직접 접근한다. S02 호스트의 rbd bench는 RBD를, S02 VM의 fio는 QEMU와 librbd를, S02의 S3 클라이언트는 S03 RGW를 거쳐 같은 Ceph의 시험 SSD에 닿는다.</desc>
-        <defs><marker id="pv-path-arrow" viewBox="0 0 8 8" markerWidth="6" markerHeight="6" refX="7" refY="4" orient="auto"><path d="M0 0L8 4 0 8z" fill="#687f9b"/></marker></defs>
-        <g fill="none" stroke="#687f9b" stroke-width="1.55"><path d="M103 85V271" marker-end="url(#pv-path-arrow)"/><path d="M287 162V194" marker-end="url(#pv-path-arrow)"/><path d="M287 85V110" marker-end="url(#pv-path-arrow)"/><path d="M471 162V194" marker-end="url(#pv-path-arrow)"/><path d="M471 85V110" marker-end="url(#pv-path-arrow)"/><path d="M655 162V194" marker-end="url(#pv-path-arrow)"/><path d="M655 85V110" marker-end="url(#pv-path-arrow)"/><path d="M470 243V271" marker-end="url(#pv-path-arrow)"/></g>
-        <rect x="20" y="22" width="166" height="63" rx="8" fill="#edf0f4" stroke="#617184"/><text x="103" y="49" text-anchor="middle" font-size="17" font-weight="750">Bare Metal</text><text x="103" y="69" text-anchor="middle" font-size="12">저장 서버 · fio</text><text x="113" y="209" font-size="12">Ceph 편입 전</text><rect x="204" y="22" width="166" height="63" rx="8" fill="#ebf2fc" stroke="#3c70b2"/><text x="287" y="49" text-anchor="middle" font-size="17" font-weight="750">Host RBD</text><text x="287" y="69" text-anchor="middle" font-size="12">S02 호스트 · rbd bench</text><rect x="204" y="110" width="166" height="52" rx="7" fill="#ebf2fc" stroke="#3c70b2"/><text x="287" y="132" text-anchor="middle" font-size="14" font-weight="720">RBD 클라이언트</text><text x="287" y="150" text-anchor="middle" font-size="11.5">시험 이미지</text><rect x="388" y="22" width="166" height="63" rx="8" fill="#ebf2fc" stroke="#3c70b2"/><text x="471" y="49" text-anchor="middle" font-size="17" font-weight="750">VM Block</text><text x="471" y="69" text-anchor="middle" font-size="12">S02 VM · fio</text><rect x="388" y="110" width="166" height="52" rx="7" fill="#ebf2fc" stroke="#3c70b2"/><text x="471" y="132" text-anchor="middle" font-size="14" font-weight="720">QEMU · librbd</text><text x="471" y="150" text-anchor="middle" font-size="11.5">연결한 시험 볼륨</text><rect x="572" y="22" width="166" height="63" rx="8" fill="#fbf1e2" stroke="#a16a23"/><text x="655" y="49" text-anchor="middle" font-size="17" font-weight="750">S3 Object</text><text x="655" y="69" text-anchor="middle" font-size="12">S02 클라이언트 · Warp</text><rect x="572" y="110" width="166" height="52" rx="7" fill="#fbf1e2" stroke="#a16a23"/><text x="655" y="132" text-anchor="middle" font-size="14" font-weight="720">S03 · Ceph RGW</text><text x="655" y="150" text-anchor="middle" font-size="11.5">S3 PUT·GET</text>
-        <rect x="204" y="194" width="534" height="49" rx="8" fill="#e9f5ef" stroke="#3d8871"/>
-        <text x="471" y="216" text-anchor="middle" font-size="16" font-weight="750">Ceph RADOS</text>
-        <text x="471" y="233" text-anchor="middle" font-size="12">S03~S05 분산 저장소</text>
-        <rect x="20" y="271" width="718" height="54" rx="8" fill="#e1f2e9" stroke="#3d8871"/>
-        <text x="379" y="295" text-anchor="middle" font-size="17" font-weight="750">Enterprise SSD</text>
-        <text x="379" y="314" text-anchor="middle" font-size="12">시험 대상 장치</text>
-      </svg>
-      <ul class="mobile-paths" aria-label="시험 SSD에 접근하는 네 가지 경로"><li class=""><strong>Bare Metal · 저장 서버 · fio</strong>시험 SSD에 직접 접근</li><li class="cobalt"><strong>Host RBD · S02 호스트 · rbd bench</strong>RBD → Ceph → 시험 SSD</li><li class="cobalt"><strong>VM Block · S02 VM · fio</strong>QEMU·librbd → Ceph → 시험 SSD</li><li class="amber"><strong>S3 Object · S02 클라이언트 · Warp</strong>RGW → Ceph → 시험 SSD</li></ul>
-      <figcaption>물리 SSD 직접 시험은 Ceph에 편입하기 전에 별도로 한다.</figcaption>
-    </figure>
+    <header class="section-title"><span>03</span><h2 id="tests-title">SSD 시험과 지표 해석</h2></header>
+    <p class="lede">Bare Metal로 장치의 기준값을 얻고, RBD와 VM Block에서 저장망·Ceph와 게스트 계층을 차례로 포함한다. S3는 객체 크기와 요청 동시성을 기준으로 별도로 본다. <a href="glossary/#tests">시험 경로와 측정값을 그림으로 보기</a></p>
     <div class="data-table scenario-table">
       <table role="table">
         <caption class="sr-only">네 가지 시험 경로의 시작점, 도구, 실행과 확인 기준</caption>
@@ -668,8 +645,8 @@ a:hover { text-decoration-color: currentColor; }
       <p><strong>완료 판단</strong> 네 경로를 반복 실행할 수 있고 기능 확인과 기본 I/O 결과가 남아야 한다. 이 문서의 결과 상태는 미측정이며, 제품별 성능 합격 수치는 별도로 정한다.</p>
     </div>
     <section id="observation" class="subchapter result-reading" aria-labelledby="observation-title">
-      <h3 id="observation-title">시험 결과와 인프라 지표를 같은 시간으로 맞추기</h3>
-      <p class="lede">fio·rbd bench·Warp 결과와 함께 기록한 시험 시작·종료 시각에 맞춰 Grafana의 조회 범위를 선택한다. 처리량이나 지연이 달라진 구간의 CPU·네트워크·Ceph 상태를 함께 볼 수 있다.</p>
+      <h3 id="observation-title">시험 시각의 지표 읽기</h3>
+      <p class="lede">fio·rbd bench·Warp 결과와 함께 기록한 시험 시작·종료 시각에 맞춰 Grafana의 조회 범위를 선택한다. 처리량이나 지연이 달라진 구간의 CPU·네트워크·Ceph 상태를 함께 본다. 같은 시각에 변했다면 원인을 좁히는 단서로 활용한다.</p>
       <div class="observation-figure" role="group" aria-label="인프라 지표 수집과 조회">
         <div class="observation-row">
           <strong>주기 수집</strong>
