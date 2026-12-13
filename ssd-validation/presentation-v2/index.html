@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Mini Cloud 기반 SSD 검증 환경의 시스템 구성, I/O 경로, 기술 선택 이유와 1Q 계획.">
+  <title>Mini Cloud SSD 검증 환경 구축 · 1Q 발표 v2</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink: #162739;
+  --dim: #45586c;
+  --muted: #4a6078;
+  --line: #d9e3ee;
+  --blue: #1a4d86;
+  --blue-surface: #edf4fb;
+  --teal: #146656;
+  --teal-surface: #e9f5ef;
+  --mono: "SFMono-Regular", Consolas, monospace;
+  font: 16px/1.62 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  scroll-padding-top: 18px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: #fdfefe; color: var(--ink); }
+h1, h2, h3, h4, p, figure, dl, dd { margin: 0; }
+svg { display: block; max-width: 100%; }
+a { color: var(--blue); text-underline-offset: .22em; }
+:focus-visible { outline: 2px solid #235fa3; outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: fixed; z-index: 2; top: 8px; left: 8px; padding: 7px 12px; transform: translateY(-150%); background: white; }
+.skip:focus { transform: none; }
+.briefing { width: min(100% - 96px, 1180px); margin-inline: auto; padding-bottom: 64px; }
+.masthead { padding-top: 24px; }
+.masthead h1 {
+  font-size: clamp(28px, 4vw, 43px);
+  font-weight: 780;
+  letter-spacing: -.048em;
+  line-height: 1.15;
+  word-break: keep-all;
+}
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(20px, 4vw, 44px);
+  margin-top: 12px;
+  border-block: 1px solid var(--line);
+}
+.contents a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 690;
+  text-decoration: none;
+}
+.contents a:hover { text-decoration: underline; }
+.document-section { padding-top: 18px; }
+.document-section + .document-section { border-top: 1px solid var(--line); margin-top: 38px; }
+.section-title h2 {
+  font-size: clamp(23px, 3vw, 32px);
+  font-weight: 770;
+  letter-spacing: -.038em;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+.section-title { margin-bottom: 8px; }
+.lede { margin-bottom: 12px; color: var(--dim); font-size: 16px; word-break: keep-all; }
+.quiet { margin-top: 12px; color: var(--dim); font-size: 14px; word-break: keep-all; }
+.quiet strong { color: var(--ink); margin-right: 5px; }
+.reason-list { margin: 0; border-top: 1px solid var(--line); }
+.reason-list div { display: grid; grid-template-columns: minmax(210px, .86fr) 2fr; gap: 10px 25px; padding: 15px 0; border-bottom: 1px solid var(--line); }
+.reason-list dt { font-size: 17px; font-weight: 740; color: var(--ink); }
+.reason-list dd { color: var(--dim); font-size: 16px; word-break: keep-all; }
+@media (max-width: 790px) {
+  .briefing { width: calc(100% - 40px); }
+}
+@media (max-width: 560px) {
+  .briefing { width: calc(100% - 32px); padding-bottom: 38px; }
+  .masthead { padding-top: 22px; }
+  .contents { column-gap: 15px; row-gap: 2px; margin-top: 12px; padding-block: 3px; }
+  .contents a { min-height: 38px; font-size: 13px; }
+  .document-section { padding-top: 19px; }
+  .document-section + .document-section { margin-top: 26px; }
+  .lede, .reason-list dd { font-size: 15px; }
+  .reason-list div { grid-template-columns: 1fr; gap: 2px; padding-block: 12px; }
+  .reason-list dt { font-size: 16px; }
+}
+@media print {
+  .briefing { width: 100%; padding: 0; }
+  .contents { display: none; }
+  .roadmap { break-inside: avoid; print-color-adjust: exact; }
+}
+
+.mc-architecture {
+  --mca-ink: #172942;
+  --mca-secondary: #43536b;
+  --mca-blue: #2857a1;
+  --mca-wiring: #677c98;
+  --mca-blue-edge: #aec3e7;
+  --mca-teal: #21695f;
+  --mca-teal-edge: #9fc7bc;
+  --mca-edge: #d0d9e6;
+  --mca-inside: clamp(12px, 2vw, 19px);
+  --mca-gap: 13px;
+  box-sizing: border-box;
+  width: min(100%, 880px);
+  margin-inline: auto;
+  color: var(--mca-ink);
+  font: inherit;
+  line-height: 1.45;
+}
+.mc-architecture *, .mc-architecture *::before, .mc-architecture *::after { box-sizing: border-box; }
+.mc-architecture h3, .mc-architecture h4, .mc-architecture p, .mc-architecture ul { margin: 0; }
+.mc-architecture .mca-board {
+  background: #fcfdff;
+  border: 1px solid var(--mca-edge);
+  border-radius: 12px;
+  padding: var(--mca-inside);
+}
+.mc-architecture .mca-heading { margin-bottom: 10px; }
+.mc-architecture .mca-heading h3 {
+  font-size: 1.125rem;
+  color: var(--mca-ink);
+  font-weight: 790;
+  line-height: 1.25;
+  letter-spacing: -.018em;
+}
+.mc-architecture .mca-zone { padding: 9px var(--mca-inside); border-radius: 9px; }
+.mc-architecture .mca-compute { border: 1px dashed #8caadd; background: #f1f6fe; }
+.mc-architecture .mca-layer-title { font-size: .8rem; line-height: 1.3; text-align: center; font-weight: 750; color: var(--mca-blue); margin-bottom: 7px; }
+.mc-architecture .mca-hosts, .mc-architecture .mca-interfaces { display: grid; gap: 9px; padding: 0; list-style: none; }
+.mc-architecture .mca-compute .mca-hosts, .mc-architecture .mca-interfaces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mc-architecture .mca-ceph .mca-hosts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mc-architecture .mca-host {
+  position: relative;
+  min-width: 0;
+  padding: 8px clamp(5px, 1.6vw, 13px) 9px;
+  background: #fff;
+  border: 1px solid var(--mca-blue-edge);
+  border-radius: 6px;
+  text-align: center;
+}
+.mc-architecture .mca-host h4 { color: var(--mca-ink); font-size: .88rem; font-weight: 790; line-height: 1.3; }
+.mc-architecture .mca-host h4 b { font-size: .8rem; color: var(--mca-blue); }
+.mc-architecture .mca-host p { color: var(--mca-secondary); margin-top: 3px; font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere; }
+.mc-architecture .mca-host .mca-service { color: var(--mca-ink); font-weight: 720; }
+.mc-architecture .mca-compute .mca-host::after,
+.mc-architecture .mca-ceph .mca-host::before {
+  position: absolute;
+  content: "";
+  left: 50%;
+  display: block;
+  width: 1px;
+  height: calc(var(--mca-gap) + 11px);
+  background: var(--mca-wiring);
+}
+.mc-architecture .mca-compute .mca-host::after { top: 100%; }
+.mc-architecture .mca-ceph .mca-host::before { bottom: 100%; }
+.mc-architecture .mca-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-block: var(--mca-gap);
+  min-height: 43px;
+  padding: 4px 8px;
+  border: 1px solid #a2b1c5;
+  border-radius: 6px;
+  background: #edf1f7;
+  color: var(--mca-ink);
+  text-align: center;
+  position: relative;
+}
+.mc-architecture .mca-switch svg { flex: none; width: 32px; height: 15px; }
+.mc-architecture .mca-switch strong { display: block; font-size: .89rem; }
+.mc-architecture .mca-switch small { display: block; color: var(--mca-secondary); font-size: .7rem; }
+.mc-architecture .mca-ceph {
+  padding-bottom: 10px;
+  border: 1px solid var(--mca-teal-edge);
+  background: #f0f8f5;
+}
+.mc-architecture .mca-ceph .mca-host { border-color: var(--mca-teal-edge); }
+.mc-architecture .mca-ceph .mca-host h4 b { color: var(--mca-teal); }
+.mc-architecture .mca-pool {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 7px;
+  padding: 6px 7px;
+  margin-top: 13px;
+  border-radius: 5px;
+  background: #dceee7;
+  color: #164e47;
+  text-align: center;
+  font-size: .83rem;
+  font-weight: 760;
+}
+.mc-architecture .mca-pool small { color: #2e625c; font-size: .72rem; font-weight: 600; }
+.mc-architecture .mca-ceph .mca-host::after,
+.mc-architecture .mca-interfaces li::before {
+  position: absolute;
+  content: "";
+  left: 50%;
+  bottom: 100%;
+  display: block;
+  width: 1px;
+  height: 13px;
+  background: #558e82;
+}
+.mc-architecture .mca-ceph .mca-host::after { bottom: auto; top: 100%; height: 14px; }
+.mc-architecture .mca-interfaces { margin-top: 13px; }
+.mc-architecture .mca-interfaces li {
+  position: relative;
+  padding: 6px 5px 7px;
+  border: 1px solid var(--mca-blue-edge);
+  border-radius: 5px;
+  background: #eef4ff;
+  text-align: center;
+  font-size: .79rem;
+  line-height: 1.35;
+}
+.mc-architecture .mca-interfaces li + li { border-color: #d9b77c; background: #f9f0df; }
+.mc-architecture .mca-interfaces strong { display: block; color: var(--mca-ink); }
+.mc-architecture .mca-interfaces span { color: var(--mca-secondary); font-size: .73rem; }
+.mc-architecture .mca-disks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 11px;
+  padding-top: 7px;
+  color: #335b56;
+  font-size: .74rem;
+  line-height: 1.4;
+}
+.mc-architecture .mca-disks b { color: #204d47; font-weight: 750; }
+.mc-architecture figcaption { margin-top: 7px; color: var(--mca-secondary); font-size: .76rem; line-height: 1.55; }
+@media (max-width: 490px) {
+  .mc-architecture { --mca-inside: 10px; }
+  .mc-architecture .mca-hosts, .mc-architecture .mca-interfaces { gap: 5px; }
+  .mc-architecture .mca-host h4 { font-size: .79rem; }
+  .mc-architecture .mca-host p { font-size: .75rem; }
+}
+@media print { .mc-architecture .mca-board { break-inside: avoid; print-color-adjust: exact; } }
+
+.subchapter { margin-top: 27px; padding-top: 18px; border-top: 1px solid var(--line); }
+.subchapter > h3 { margin-bottom: 7px; font-size: clamp(18px,2.2vw,23px); line-height: 1.32; letter-spacing: -.038em; word-break: keep-all; }
+.request-map { padding: 12px clamp(10px, 2.2vw, 19px); border: 1px solid #d4dfec; border-radius: 9px; background: #fbfcfe; }
+.request-lanes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px clamp(8px, 2.5vw, 23px); }
+.request-lane { min-width: 0; --route-tone:#365d98; --route-surface:#edf3fc; --route-rule:#b6cbea; }
+.request-s3 { --route-tone:#82501b; --route-surface:#faf1e4; --route-rule:#dfc09a; }
+.request-lane h4 { margin-bottom: 7px; font-size: 15px; font-weight: 740; letter-spacing: -.018em; text-align: center; color: var(--route-tone); }
+.request-node, .request-storage { display: grid; place-content: center; gap: 2px; min-height: 54px; padding: 6px 5px; border-radius: 7px; text-align: center; line-height: 1.26; word-break: keep-all; overflow-wrap: anywhere; }
+.request-node { border: 1px solid var(--route-rule); background: var(--route-surface); color: #203b60; }
+.request-s3 .request-node { color: #623d17; }
+.request-node strong, .request-storage strong { font-size: 16px; }
+.request-node span, .request-storage span { font-size: 12px; }
+.request-node span { color: #394e6b; }
+.request-link { min-height: 42px; display: grid; place-items: center; position: relative; color: var(--route-tone); }
+.request-link::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1.5px solid currentColor; }
+.request-link::after { content: ""; position: absolute; left: calc(50% - 3px); bottom: 0; width: 0; height: 0; border-inline: 4px solid transparent; border-top: 6px solid currentColor; }
+.request-link span { position: relative; padding: 0 5px; background: #fbfcfe; font-size: 12px; font-weight: 670; line-height: 1.3; text-align: center; word-break: keep-all; }
+.request-storage { border: 1px solid #a7c9bb; background: #e7f3ed; color: #235343; }
+.request-caption { margin: 9px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; word-break: keep-all; }
+@media (max-width: 560px) {
+  .subchapter { margin-top: 21px; padding-top: 13px; }
+  .request-map { padding: 8px; }
+  .request-lane h4, .request-node strong, .request-storage strong { font-size: 14px; }
+  .request-link span { font-size: 11px; }
+}
+
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 13px; }
+.roles > div { display: flex; align-items: flex-start; gap: 10px; padding: 10px; border: 1px solid #dbe3ee; border-radius: 7px; }
+.roles > div > span { background: var(--blue-surface); color: var(--blue); font: 730 13px/1 var(--mono); padding: 6px 7px; border-radius: 5px; }
+.roles .role-b > span { background: var(--teal-surface); color: var(--teal); }
+.roles h3 { font-size: 15px; }
+.roles p { color: var(--dim); font-size: 14px; word-break: keep-all; }
+.roles .shared-duty { grid-column: 1/-1; padding: 6px 10px; border-left: 2px solid #bcb0d5; background: #f7f5fb; }
+.shared-duty strong { margin-right: 6px; color: #49376e; }
+.roadmap { --owner-a: #3565ad; --owner-b: #1d7866; --owner-team: #716096; padding: 12px 11px 9px; border: 1px solid #dbe2ec; background: #fbfcfe; border-radius: 8px; }
+.roadmap figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 13px; margin: 0 3px 7px; }
+.roadmap figcaption strong { font-size: 16px; }
+.roadmap-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--dim); font-size: 12px; }
+.roadmap-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.roadmap-legend i { width: 7px; height: 7px; border-radius: 50%; background: var(--owner); }
+.road-a { --owner: var(--owner-a); }
+.road-b { --owner: var(--owner-b); }
+.road-team { --owner: var(--owner-team); }
+.road-grid { width: 100%; border-collapse: separate; border-spacing: 3px 4px; table-layout: fixed; color: #2f435d; font-size: 13px; line-height: 1.26; }
+.road-grid col:first-child { width: clamp(180px,22vw,242px); }
+.road-grid th, .road-grid td { padding: 0; }
+.road-grid .work { padding-inline: 3px; text-align: left; }
+.road-grid .phase { padding: 4px; background: #eef3f9; border-radius: 4px; font-size: 11px; }
+.road-grid .phase.reserve { background: #e9edf4; }
+.road-grid thead .week { height: 20px; font: 650 12px var(--mono); }
+.road-grid tbody th { text-align: left; font-size: 14px; font-weight: 690; word-break: keep-all; overflow-wrap: anywhere; }
+.road-task { display: grid; grid-template-columns: 26px minmax(0,1fr); align-items: center; gap: 6px; }
+.road-tag { font-size: 11px; font-weight: 760; color: var(--owner); }
+.road-slot { height: 25px; border-radius: 4px; background: #edf1f6; position: relative; }
+.road-slot.reserve { background: #e6ebf3; }
+.road-slot.active::after { content: ""; position: absolute; inset: 2px 0; border-radius: 4px; background: var(--owner); }
+.road-slot.active.reserve::after { background: repeating-linear-gradient(135deg,#6a658a 0 5px,#918ba8 5px 8px); }
+.road-grid tfoot { color: #37558a; }
+.road-grid tfoot td { text-align: center; font-size: 10px; line-height: 18px; }
+.milestones { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: 1px solid #dde5f1; list-style: none; padding: 0; margin: 9px 3px 0; gap: 7px 12px; }
+.milestones li { padding: 8px 0 2px; color: #3e516d; font-size: 12px; line-height: 1.4; word-break: keep-all; }
+.milestones b { display: block; color: #30559c; font-size: 11px; margin-bottom: 3px; }
+@media (max-width: 660px) {
+  .roles { grid-template-columns: 1fr; gap: 6px; }
+  .roles > div { padding: 8px; }
+  .roadmap { padding: 8px 4px 7px; }
+  .roadmap-legend { gap: 4px 7px; }
+  .road-grid { border-spacing: 2px 4px; }
+  .road-grid col:first-child { width: 35%; }
+  .road-grid .phase { padding: 3px 1px; }
+  .road-grid thead .week { font-size: 10px; height: 18px; }
+  .road-grid tbody th { font-size: 11px; }
+  .road-task { grid-template-columns: 22px minmax(0, 1fr); gap: 2px; }
+  .road-tag { font-size: 9px; }
+  .road-slot { height: 20px; }
+  .milestones { grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#architecture">본문으로 건너뛰기</a>
+<main class="briefing">
+  <header class="masthead">
+    <h1>Mini Cloud 기반 SSD 검증 환경 구축</h1>
+    <nav class="contents" aria-label="발표 순서">
+      <a href="#architecture">시스템 구성과 I/O 경로</a>
+      <a href="#decisions">기술을 선택한 이유</a>
+      <a href="#schedule">업무 분담과 1Q 일정</a>
+    </nav>
+  </header>
+
+  <section class="document-section" id="architecture" aria-labelledby="architecture-title">
+    <header class="section-title"><h2 id="architecture-title">시스템 구성과 I/O 경로</h2></header>
+    <p class="lede">이번 과제는 VM의 볼륨 쓰기와 S3 객체 요청이 시험 SSD까지 어떻게 전달되는지 확인하는 것이다. 이를 위해 ToR 스위치 한 대에 서버 다섯 대를 연결한다.</p>
+    <figure class="mc-architecture" aria-labelledby="mca-figure-title">
+      <div class="mca-board">
+        <div class="mca-heading">
+          <h3 id="mca-figure-title">ToR과 서버 5대</h3>
+        </div>
+        <section class="mca-zone mca-compute" aria-labelledby="mca-compute-title">
+          <div class="mca-layer-title" id="mca-compute-title">컴퓨트 계층</div>
+          <ul class="mca-hosts">
+            <li class="mca-host">
+              <h4><b>S01</b> 제어·컴퓨트</h4>
+              <p class="mca-service">OpenStack · Nova · Cinder · Neutron</p>
+              <p>KVM/QEMU · Glance</p>
+              <p>Prometheus · Grafana</p>
+            </li>
+            <li class="mca-host">
+              <h4><b>S02</b> 컴퓨트·측정</h4>
+              <p class="mca-service">Nova Compute · KVM/QEMU</p>
+              <p>게스트 VM · fio</p>
+              <p>호스트 · rbd bench · Warp</p>
+            </li>
+          </ul>
+        </section>
+        <div class="mca-switch" aria-label="ToR 스위치에 S01부터 S05까지 물리적으로 연결">
+          <svg viewBox="0 0 34 15" aria-hidden="true">
+            <rect x=".5" y="1" width="33" height="13" rx="2" fill="none" stroke="#536c91"></rect>
+            <path d="M4.5 5h3v5h-3z M10 5h3v5h-3z M15.5 5h3v5h-3z M21 5h3v5h-3z M26.5 5h3v5h-3z" fill="none" stroke="#536c91"></path>
+          </svg>
+          <span><strong>ToR 스위치</strong><small>랙 안의 물리 서버 5대 연결</small></span>
+        </div>
+        <section class="mca-zone mca-ceph" aria-labelledby="mca-ceph-title">
+          <ul class="mca-hosts">
+            <li class="mca-host">
+              <h4><b>S03</b> 저장</h4>
+              <p>MON · MGR · OSD</p>
+              <p class="mca-service">RGW 실행</p>
+            </li>
+            <li class="mca-host">
+              <h4><b>S04</b> 저장</h4>
+              <p>MON · MGR · OSD</p>
+            </li>
+            <li class="mca-host">
+              <h4><b>S05</b> 저장</h4>
+              <p>MON · OSD</p>
+            </li>
+          </ul>
+          <div class="mca-pool" id="mca-ceph-title">Ceph 분산 스토리지 <small>정상 상태 · 호스트마다 사본 1개, 총 3개</small></div>
+          <ul class="mca-interfaces" aria-label="같은 Ceph 클러스터의 스토리지 서비스">
+            <li><strong>Ceph RBD</strong><span>블록 볼륨</span></li>
+            <li><strong>Ceph RGW · S03</strong><span>S3 호환 객체</span></li>
+          </ul>
+          <div class="mca-disks"><span><b>OS 디스크</b> · 서버 부팅</span><span><b>시험 SSD(DUT)</b> · OSD 데이터 저장</span></div>
+        </section>
+      </div>
+      <figcaption>회색 실선은 서버 5대와 ToR 스위치의 물리 연결을 나타낸다.</figcaption>
+    </figure>
+    <section id="flow" class="subchapter" aria-labelledby="flow-title">
+      <h3 id="flow-title">VM·S3 요청 흐름</h3>
+      <p class="lede">VM 쓰기는 S02 호스트를 거쳐 Ceph로 간다. S3 요청은 S03의 RGW가 받아 같은 Ceph 클러스터에 전달한다.</p>
+      <figure class="request-map">
+        <div class="request-lanes">
+          <div class="request-lane request-vm" role="group" aria-labelledby="io-vm">
+            <h4 id="io-vm">VM 블록 I/O</h4>
+            <div class="request-node"><strong>S02 VM</strong><span>fio · 시험 볼륨</span></div>
+            <div class="request-link"><span>가상 디스크 I/O</span></div>
+            <div class="request-node"><strong>S02 호스트</strong><span>QEMU·librbd</span></div>
+            <div class="request-link"><span>ToR·스토리지망 경유</span></div>
+          </div>
+          <div class="request-lane request-s3" role="group" aria-labelledby="io-s3">
+            <h4 id="io-s3">S3 객체 요청</h4>
+            <div class="request-node"><strong>S02 호스트</strong><span>S3 클라이언트 · Warp</span></div>
+            <div class="request-link"><span>S3 요청 · ToR 경유</span></div>
+            <div class="request-node"><strong>S03 RGW</strong><span>S3 API 처리</span></div>
+            <div class="request-link"><span>객체 쓰기·읽기</span></div>
+          </div>
+        </div>
+        <div class="request-storage">
+          <strong>Ceph OSD → 시험 SSD</strong>
+          <span>S03~S05 · 공용 Ceph 클러스터</span>
+        </div>
+        <figcaption class="request-caption">정상 3복제 쓰기는 저장 호스트 세 대에 사본을 하나씩 기록한다. 완료 응답은 요청 경로를 거꾸로 따라 VM이나 S3 클라이언트로 돌아간다.</figcaption>
+      </figure>
+      <p class="quiet"><strong>볼륨 연결</strong> 쓰기 전에 S01에서 Cinder로 시험용 RBD 볼륨을 만들고 Nova를 통해 S02의 VM에 연결한다.</p>
+    </section>
+  </section>
+
+  <section class="document-section" id="decisions" aria-labelledby="decisions-title">
+    <header class="section-title"><h2 id="decisions-title">기술을 선택한 이유</h2></header>
+    <dl class="reason-list">
+      <div>
+        <dt>IaaS 환경</dt>
+        <dd>고객이 가상머신을 만들고 블록 볼륨을 연결해 쓰는 환경을 재현한다. VM의 쓰기 요청이 가상화 계층과 Ceph를 거쳐 시험 SSD에 도달하는 경로를 검증한다.</dd>
+      </div>
+      <div>
+        <dt>OpenStack + KVM</dt>
+        <dd>고객이 VM을 만들고 가상망과 볼륨을 연결하는 절차를 재현할 수 있어 OpenStack을 선택했다. VM은 KVM에서 실행한다.</dd>
+      </div>
+      <div>
+        <dt>Ceph RBD + RGW</dt>
+        <dd>RBD 블록 볼륨과 S3 호환 API를 같은 Ceph에서 제공해, 같은 시험 SSD로 두 요청 경로를 비교할 수 있다.</dd>
+      </div>
+      <div>
+        <dt>Prometheus + Grafana</dt>
+        <dd>서버와 Ceph의 상태를 같은 시간대에 볼 수 있어, 시험 중 부하나 복구 작업이 겹쳤는지 파악할 수 있다.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="document-section" id="schedule" aria-labelledby="schedule-title">
+    <header class="section-title"><h2 id="schedule-title">업무 분담과 1Q 일정</h2></header>
+    <p class="lede">A는 클라우드, B는 스토리지를 맡는다. 9주차까지 통합 검증과 운영 문서를 마무리한다. 10~12주차는 이슈 수정과 재검증에 쓰고, 12주차에 최종 인수한다.</p>
+    <div class="roles">
+      <div class="role-a"><span>A</span><div><h3>클라우드</h3><p>S01·S02 설치, OpenStack·VM·가상망, Cinder 연동, VM fio</p></div></div>
+      <div class="role-b"><span>B</span><div><h3>스토리지</h3><p>S03~S05 설치, SSD 기준 측정, Ceph RBD·RGW, S3 Warp</p></div></div>
+      <p class="shared-duty"><strong>공동</strong> 설계, 네트워크, 모니터링 구축, 통합 검증, 설치·운영 문서, 이슈 대응</p>
+    </div>
+    <figure class="roadmap" aria-labelledby="road-title">
+      <figcaption><strong id="road-title">1Q 로드맵</strong><div class="roadmap-legend"><span class="road-a"><i aria-hidden="true"></i>담당자 A</span><span class="road-b"><i aria-hidden="true"></i>담당자 B</span><span class="road-team"><i aria-hidden="true"></i>공동</span></div></figcaption>
+      <table class="road-grid">
+        <caption class="sr-only">업무별 예정 주차 및 마일스톤</caption>
+        <colgroup><col></colgroup><colgroup span="9"></colgroup><colgroup span="3"></colgroup>
+        <thead>
+          <tr><th class="work" rowspan="2" scope="col">업무</th><th class="phase" scope="colgroup" colspan="9">구축·검증 9주</th><th class="phase reserve" scope="colgroup" colspan="3">버퍼 3주</th></tr>
+          <tr>
+            <th class="week" scope="col" aria-label="1주차">1</th>
+            <th class="week" scope="col" aria-label="2주차">2</th>
+            <th class="week" scope="col" aria-label="3주차">3</th>
+            <th class="week" scope="col" aria-label="4주차">4</th>
+            <th class="week" scope="col" aria-label="5주차">5</th>
+            <th class="week" scope="col" aria-label="6주차">6</th>
+            <th class="week" scope="col" aria-label="7주차">7</th>
+            <th class="week" scope="col" aria-label="8주차">8</th>
+            <th class="week" scope="col" aria-label="9주차">9</th>
+            <th class="week" scope="col" aria-label="10주차">10</th>
+            <th class="week" scope="col" aria-label="11주차">11</th>
+            <th class="week" scope="col" aria-label="12주차">12</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="road-team">
+            <th scope="row"><span class="road-task"><span class="road-tag">공동</span><span>설계·사전 준비</span></span></th>
+            <td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-a">
+            <th scope="row"><span class="road-task"><span class="road-tag">A</span><span>컴퓨트 서버 설치</span></span></th>
+            <td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-b">
+            <th scope="row"><span class="road-task"><span class="road-tag">B</span><span>스토리지 서버 설치</span></span></th>
+            <td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-team">
+            <th scope="row"><span class="road-task"><span class="road-tag">공동</span><span>네트워크 구성</span></span></th>
+            <td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot active"><span class="sr-only">예정</span></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-a">
+            <th scope="row"><span class="road-task"><span class="road-tag">A</span><span>OpenStack 구축</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td>
+            <td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-b">
+            <th scope="row"><span class="road-task"><span class="road-tag">B</span><span>SSD 기준 측정·Ceph 구축</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td>
+            <td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-a">
+            <th scope="row"><span class="road-task"><span class="road-tag">A</span><span>Cinder·RBD 연동</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-b">
+            <th scope="row"><span class="road-task"><span class="road-tag">B</span><span>RGW·S3 연동</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-team">
+            <th scope="row"><span class="road-task"><span class="road-tag">공동</span><span>모니터링 구축</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot active"><span class="sr-only">예정</span></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-a">
+            <th scope="row"><span class="road-task"><span class="road-tag">A</span><span>VM 기능 검증</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td>
+            <td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-b">
+            <th scope="row"><span class="road-task"><span class="road-tag">B</span><span>RBD·S3 기능 검증</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td>
+            <td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-team">
+            <th scope="row"><span class="road-task"><span class="road-tag">공동</span><span>통합 검증·운영 문서</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot active"><span class="sr-only">예정</span></td><td class="road-slot active"><span class="sr-only">예정</span></td>
+            <td class="road-slot reserve"></td><td class="road-slot reserve"></td><td class="road-slot reserve"></td>
+          </tr>
+          <tr class="road-team">
+            <th scope="row"><span class="road-task"><span class="road-tag">공동</span><span>안정화·버퍼</span></span></th>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot"></td><td class="road-slot"></td><td class="road-slot"></td>
+            <td class="road-slot reserve active"><span class="sr-only">예정</span></td><td class="road-slot reserve active"><span class="sr-only">예정</span></td><td class="road-slot reserve active"><span class="sr-only">예정</span></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <th class="work" scope="row">마일스톤</th>
+            <td></td>
+            <td><span aria-hidden="true">◆</span><span class="sr-only">서버·OS 설치</span></td>
+            <td></td>
+            <td><span aria-hidden="true">◆</span><span class="sr-only">OpenStack·Ceph 독립 구축</span></td>
+            <td></td>
+            <td><span aria-hidden="true">◆</span><span class="sr-only">Block·S3 연동과 모니터링 구축</span></td>
+            <td></td>
+            <td><span aria-hidden="true">◆</span><span class="sr-only">기본 측정 결과 정리</span></td>
+            <td><span aria-hidden="true">◆</span><span class="sr-only">통합 검증·운영 문서 정리</span></td>
+            <td></td>
+            <td></td>
+            <td><span aria-hidden="true">◆</span><span class="sr-only">최종 검증·인수</span></td>
+          </tr>
+        </tfoot>
+      </table>
+      <ol class="milestones" aria-label="주요 마일스톤">
+        <li><b>2주차</b>서버·OS 설치</li>
+        <li><b>4주차</b>OpenStack·Ceph 독립 구축</li>
+        <li><b>6주차</b>Block·S3 연동과 모니터링 구축</li>
+        <li><b>8주차</b>기본 측정 결과 정리</li>
+        <li><b>9주차</b>통합 검증·운영 문서 정리</li>
+        <li><b>12주차</b>최종 검증·인수</li>
+      </ol>
+    </figure>
+    <p class="quiet"><strong>모니터링 구축</strong> Prometheus로 서버·Ceph 지표를 수집하고, Grafana를 Prometheus에 연결해 모니터링한다.</p>
+  </section>
+</main>
+</body>
+</html>
